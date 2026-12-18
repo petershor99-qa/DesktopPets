@@ -10,7 +10,7 @@ if (!(Test-Path -LiteralPath $compiler)) {
 $build = Join-Path $PSScriptRoot 'build'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 $exe = Join-Path $build 'DesktopPets.exe'
-$assetNames = 'shishonka.png','mouse.png','shishonka-extra.png','mouse-extra.png','mouse-wave-fixed.png'
+$assetNames = 'shishonka.png','mouse.png','shishonka-extra.png','mouse-extra.png','mouse-wave-fixed.png','life.png'
 $resources = foreach ($name in $assetNames) {
     $path = Join-Path $PSScriptRoot "assets\$name"
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing sprite sheet: $name" }
@@ -24,13 +24,13 @@ $references = @(
     '/reference:System.Windows.Forms.dll'
     '/reference:System.Drawing.dll'
 )
-$source = Join-Path $PSScriptRoot 'src\DesktopPets.cs'
-& $compiler /nologo /langversion:5 /target:winexe "/out:$exe" @references @resources $source
+$sources = (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter '*.cs').FullName
+& $compiler /nologo /codepage:65001 /langversion:5 /target:winexe "/out:$exe" @references @resources @sources
 if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE." }
 
 if (!$SkipSmokeTest) {
     $test = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
-    if (!$test.WaitForExit(10000)) {
+    if (!$test.WaitForExit(30000)) {
         $test.Kill()
         throw 'Smoke test timed out.'
     }

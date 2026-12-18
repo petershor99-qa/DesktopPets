@@ -12,6 +12,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.1.0-rc.1")]
 [assembly: System.Reflection.AssemblyTitle("Desktop Pets")]
 
 internal static class DesktopPets
@@ -23,7 +25,11 @@ internal static class DesktopPets
         bool created;
         using (var mutex = new Mutex(true, smoke ? @"Local\DesktopPetsSmoke" : @"Local\DesktopPetsTwoCats", out created))
         {
-            if (!created) return 0;
+            if (!created)
+            {
+                if (!smoke) MessageBox.Show("Выбери «Закрыть обоих питомцев» в меню кошки и снова запусти этот файл.", "DesktopPets уже запущен");
+                return smoke ? 3 : 0;
+            }
             try
             {
                 var app = new Application { ShutdownMode = ShutdownMode.OnLastWindowClose };
@@ -37,6 +43,7 @@ internal static class DesktopPets
                 {
                     shishka.OtherCat = mouse;
                     mouse.OtherCat = shishka;
+                    shishka.WatchInactivity();
                 }
                 if (smoke)
                 {
@@ -52,7 +59,7 @@ internal static class DesktopPets
                         check.Stop();
                         bool moved = shishka.Left > shishkaStart + 20 && mouse.Left < mouseStart - 20;
                         bool positionsWork = shishka.CheckPosition() && mouse.CheckPosition();
-                        bool meetingWorks = shishka.CheckMeeting(mouse);
+                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka);
                         app.Shutdown(gazeWorks && moved && positionsWork && meetingWorks && shishka.IsLoaded && mouse.IsLoaded &&
                             shishka.FramesShown > 4 && mouse.FramesShown > 4 ? 0 : 2);
                     };
@@ -69,7 +76,7 @@ internal static class DesktopPets
     }
 }
 
-internal sealed class CatWindow : Window
+internal sealed partial class CatWindow : Window
 {
     public const int RunRight = 1;
     public const int RunLeft = 2;
@@ -90,7 +97,7 @@ internal sealed class CatWindow : Window
     private const int Yawn = 12;
     private const int HighFiveScene = 9;
     private const int AmbushScene = 10;
-    private const int SceneCount = 11;
+    private const int ClassicCount = 11;
     private DateTime wakeAt;
     private DateTime meetingUntil;
     private DateTime nextMeeting;
@@ -123,6 +130,7 @@ internal sealed class CatWindow : Window
 
     public CatWindow(string name, string resource, double left, double top, bool smoke)
     {
+        isMouse = resource == "mouse.png";
         poses = ReadPoses(resource, out gaze);
         Title = name;
         hasCleanWave = resource != "mouse.png" ||
@@ -140,7 +148,7 @@ internal sealed class CatWindow : Window
             transform.Freeze();
             runPoseTransform = transform;
         }
-        Width = runPoseTransform == null ? PetWidth : PetWidth * 1.27;
+        Width = runPoseTransform == null ? PetWidth * 1.12 : PetWidth * 1.27;
         Height = PetHeight;
         Left = left;
         Top = top;
@@ -162,6 +170,7 @@ internal sealed class CatWindow : Window
 
         picture.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
         {
+            ResetStrokes();
             if (row != Sleep) CancelScene();
             dragStart = picture.PointToScreen(e.GetPosition(picture));
             dragWindowStart = new Point(Left, Top);
@@ -171,14 +180,20 @@ internal sealed class CatWindow : Window
         };
         picture.MouseMove += delegate(object sender, MouseEventArgs e)
         {
-            if (!dragStart.HasValue || e.LeftButton != MouseButtonState.Pressed) return;
+            if (!dragStart.HasValue)
+            {
+                if (e.LeftButton == MouseButtonState.Released && e.RightButton == MouseButtonState.Released)
+                    Stroke(e.GetPosition(this), Environment.TickCount);
+                return;
+            }
+            if (e.LeftButton != MouseButtonState.Pressed) return;
             Vector pixels = picture.PointToScreen(e.GetPosition(picture)) - dragStart.Value;
             var device = PresentationSource.FromVisual(picture).CompositionTarget;
             Vector movement = device.TransformFromDevice.Transform(pixels);
             if (!isDragging &&
                 Math.Abs(movement.X) < SystemParameters.MinimumHorizontalDragDistance &&
                 Math.Abs(movement.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-            isDragging = true;
+            if (!isDragging) Lift();
             Left = dragWindowStart.X + movement.X;
             Top = dragWindowStart.Y + movement.Y;
         };
@@ -186,11 +201,15 @@ internal sealed class CatWindow : Window
         {
             if (!dragStart.HasValue) return;
             bool dragged = isDragging;
-            if (dragged) SavePosition(positionFile);
+            if (dragged) { SavePosition(positionFile); Land(); }
             EndDrag();
             if (!dragged) ReactToClick();
         };
-        picture.LostMouseCapture += delegate { dragStart = null; };
+        picture.LostMouseCapture += delegate
+        {
+            if (dragStart.HasValue && isDragging) Land();
+            dragStart = null;
+        };
 
         var menu = new ContextMenu();
         var play = new MenuItem { Header = "Случайная анимация" };
@@ -226,6 +245,7 @@ internal sealed class CatWindow : Window
         }
         menu.Opened += delegate { together.IsEnabled = OtherCat != null && OtherCat.IsVisible; };
         menu.Items.Add(together);
+        AddLifeMenu(menu);
 
         var size = new MenuItem { Header = "Размер" };
         AddMenuAction(size, "Поменьше", delegate { SetSize(0.85); });
@@ -254,13 +274,15 @@ internal sealed class CatWindow : Window
 
     private void SetSize(double factor)
     {
+        CancelScene();
         double oldWidth = Width;
         double oldHeight = Height;
-        Width = PetWidth * factor * (runPoseTransform == null ? 1 : 1.27);
+        Width = PetWidth * factor * (runPoseTransform == null ? 1.12 : 1.27);
         Height = PetHeight * factor;
         picture.Width = PetWidth * factor;
         Left += (oldWidth - Width) / 2;
         Top += oldHeight - Height;
+        KeepInside();
     }
 
     private void PlayTogether(int scene)
@@ -353,6 +375,7 @@ internal sealed class CatWindow : Window
     private void ShowFrame()
     {
         picture.RenderTransform = IsRunning && runPoseTransform != null ? runPoseTransform : Transform.Identity;
+        if (row == Sleep && mirrorNap) picture.RenderTransform = new ScaleTransform(-1,1);
         picture.Source = poses[row][frame];
         FramesShown++;
         timer.Interval = TimeSpan.FromMilliseconds(IsRunning ? 16 : row == 0 && tracksCursorThisRest ? 33 : FrameTimes[row]);
@@ -386,6 +409,7 @@ internal sealed class CatWindow : Window
 
     public void BeginAction(int action)
     {
+        mirrorNap = false;
         // The original mouse wave leaves a duplicate front paw on the ground.
         row = action == Wave && !hasCleanWave ? Jump : action;
         frame = 0;
@@ -467,12 +491,16 @@ internal sealed class CatWindow : Window
         if (gap <= 0 || gap > PetWidth * 0.78 || Math.Abs(other.Top - Top) > Height * 0.38)
             return false;
 
-        StartMeeting(other, direction, now, random.Next(poses.Length > Yawn && other.poses.Length > Yawn ? SceneCount : 3));
+        if (story != null || other.story != null || away || other.away) return false;
+        int choice = ChooseScene(random.Next(100));
+        if (choice >= ClassicCount) StartPair(choice);
+        else StartMeeting(other, direction, now, choice);
         return true;
     }
 
     private void StartMeeting(CatWindow other, int direction, DateTime now, int scene)
     {
+        Remember(scene);
         nextMeeting = other.nextMeeting = now.AddSeconds(24);
         Face(direction);
         other.Face(-direction);
@@ -597,6 +625,7 @@ internal sealed class CatWindow : Window
 
     private void CancelScene()
     {
+        if (story != null) story.Finish(false);
         if (meetingUntil == DateTime.MinValue) return;
         ClearScene();
         if (OtherCat != null && OtherCat.meetingUntil != DateTime.MinValue)
@@ -636,14 +665,13 @@ internal sealed class CatWindow : Window
         other.Left = Left + (Width - other.Width) / 2 + PetWidth * 0.7;
         other.Top = Top;
         other.Rest();
-        if (!TryMeet(1) || other.meetingUntil == DateTime.MinValue ||
-            picture.Source != gaze[4] ||
-            (other.picture.Source != other.gaze[12] && other.row != Sleep) || TryMeet(1))
+        other.OtherCat = this;
+        if (!TryMeet(1) || (other.meetingUntil == DateTime.MinValue && other.story == null) || TryMeet(1))
             return false;
         CancelScene();
 
         other.OtherCat = this;
-        for (int scene = 0; scene < SceneCount; scene++)
+        for (int scene = 0; scene < ClassicCount; scene++)
         {
             StartMeeting(other, 1, DateTime.UtcNow, scene);
             meetingUntil = other.meetingUntil = DateTime.UtcNow.AddSeconds(-1);
@@ -811,6 +839,8 @@ internal sealed class CatWindow : Window
 
     private void Advance()
     {
+        if (dragStart.HasValue) return;
+        if (story != null) { story.Tick(this); return; }
         bool sceneActive = meetingUntil != DateTime.MinValue;
         if (sceneActive && DateTime.UtcNow >= meetingUntil && !dragStart.HasValue)
         {
@@ -838,7 +868,7 @@ internal sealed class CatWindow : Window
         if (dragStart.HasValue) return;
         if (row == 0 && DateTime.UtcNow >= nextAction)
         {
-            PlayRandom();
+            ChooseAction();
             return;
         }
         if (row == 0 && tracksCursorThisRest)
@@ -848,7 +878,7 @@ internal sealed class CatWindow : Window
         }
         if (row == Sleep && frame >= 2)
         {
-            if (DateTime.UtcNow >= wakeAt) BeginAction(Wake);
+            if (!away && DateTime.UtcNow >= wakeAt) BeginAction(Wake);
             else
             {
                 frame = frame == 2 ? 3 : 2;

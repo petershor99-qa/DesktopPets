@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+internal sealed partial class CatWindow
+{
+    private static readonly BitmapSource[] life = LoadLife();
+    private static BitmapSource[] LoadLife()
+    {
+        using (var stream = typeof(CatWindow).Assembly.GetManifestResourceStream("life.png"))
+        {
+            var sheet = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            if (sheet.PixelWidth != 960 || sheet.PixelHeight != 832) throw new FormatException("life.png");
+            sheet.Freeze();
+            var frames = new BitmapSource[16];
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i] = new CroppedBitmap(sheet, new Int32Rect(i % 4 * 240, i / 4 * 208, 240, 208));
+                frames[i].Freeze();
+            }
+            return frames;
+        }
+    }
+
+    private Rect WorkArea()
+    {
+        var bounds = System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle).WorkingArea;
+        Point local = PointFromScreen(new Point(bounds.Left, bounds.Top));
+        Point end = PointFromScreen(new Point(bounds.Right, bounds.Bottom));
+        return new Rect(Left + local.X, Top + local.Y, end.X - local.X, end.Y - local.Y);
+    }
+
+    private static double Clamp(double x, double lo, double hi) { return Math.Max(lo, Math.Min(hi, x)); }
+    private void KeepInside()
+    {
+        Rect area = WorkArea();
+        Left = Clamp(Left, area.Left, area.Right - Width);
+        Top = Clamp(Top, area.Top, area.Bottom - Height);
+    }
+
+    private enum Pose
+    {
+        Look, Away, Up, Sky, Reverse, Back, Blink, Nuzzle, Reach, Crouch, Lick, Tail, Flick,
+        Walk, Run, Hop, Nap, Loaf, Shake, Paw, Clean, Stretch, Open, Outfit,
+        Hang, Land, Pet, Startled, Stern, WaveHello, Bow, Turn, Adjust
+    }
+
+    // One clock drives both actors. Destinations are absolute window centres and floor levels in DIPs.
+    private sealed class Cue
+    {
+        public readonly int Duration;
+        public readonly Pose A, B;
+        public readonly double X, Y, FloorA, FloorB;
+        public Cue(int duration, Pose a, Pose b, double x, double y, double floorA, double floorB)
+        {
+            Duration = duration; A = a; B = b; X = x; Y = y; FloorA = floorA; FloorB = floorB;
+        }
+    }
+
+    private sealed class Story
+    {
+        public readonly CatWindow A, B;
+        public readonly List<Cue> Steps = new List<Cue>();
+        public readonly Rect Area;
+        public readonly int Direction;
+        public readonly double Floor;
+        private readonly double ax, bx, af, bf;
+        private readonly Stopwatch clock = new Stopwatch();
+        public bool SleepAfter, Royal, Petting;
+        public int Total;
+        public Story(CatWindow a, CatWindow b, int direction)
+        {
+            A = a; B = b; Direction = direction;
+            a.CancelScene();
+            if (b != null) b.CancelScene();
+            Area = a.WorkArea();
+            ax = a.CenterX; af = a.Top + a.Height;
+            bx = b == null ? ax : b.CenterX; bf = b == null ? af : b.Top + b.Height;
+            Floor = Clamp(b == null ? af : Math.Max(af, bf),
+                Area.Top + Math.Max(a.Height, b == null ? 0 : b.Height), Area.Bottom);
+        }
+        public void Add(int ms, Pose p, Pose q, double x, double y, double liftA = 0, double liftB = 0)
+        {
+            Steps.Add(new Cue(ms, p, q, x, y, Floor - liftA, Floor - liftB));
+            Total += ms;
+        }
+        public void Solo(int ms, Pose p, double x) { Add(ms, p, Pose.Look, x, 0); }
+        public void Start()
+        {
+            Attach(A);
+            if (B != null) Attach(B);
+            clock.Restart();
+            Draw(0);
+        }
+        private void Attach(CatWindow cat)
+        {
+            cat.story = this;
+            cat.row = 0;
+            cat.frame = 0;
+            cat.timer.Interval = TimeSpan.FromMilliseconds(cat == A ? 25 : 120);
+        }
+        public void Tick(CatWindow sender)
+        {
+            if (sender != A) return;
+            int ms = (int)clock.ElapsedMilliseconds;
+            if (ms >= Total) { Draw(Total); Finish(true); }
+            else Draw(ms);
+        }
+        public void Draw(int elapsed)
+        {
+            double x = ax, y = bx, f = af, g = bf;
+            foreach (Cue c in Steps)
+            {
+                if (elapsed <= c.Duration)
+                {
+                    double t = (double)elapsed / c.Duration;
+                    A.RenderPose(c.A, Direction, elapsed, t, x, c.X, f, c.FloorA, Area);
+                    if (B != null) B.RenderPose(c.B, -Direction, elapsed, t, y, c.Y, g, c.FloorB, Area);
+                    return;
+                }
+                x = c.X; y = c.Y; f = c.FloorA; g = c.FloorB;
+                elapsed -= c.Duration;
+            }
+        }
+        public void Finish(bool completed)
+        {
+            clock.Stop();
+            Release(A, completed);
+            if (B != null) Release(B, completed);
+        }
+        private void Release(CatWindow cat, bool completed)
+        {
+            if (!completed && B != null)
+            {
+                // A cancelled leap should not leave either cat hanging in mid-air.
+                cat.Top = Clamp(Floor-cat.Height, Area.Top, Area.Bottom-cat.Height);
+            }
+            cat.story = null;
+            cat.picture.RenderTransform = Transform.Identity;
+            if (completed && SleepAfter)
+            {
+                cat.ShowActionFrame(Sleep, 2);
+                cat.mirrorNap = (cat == A ? Direction : -Direction) > 0;
+                cat.ShowFrame();
+            }
+            else cat.Rest();
+        }
+    }
+    private Story story;
+    private bool mirrorNap;
+    private double Unit { get { return Height / 208; } }
+
+    private void RenderPose(Pose p, int dir, int ms, double t, double start, double dest,
+        double prevFloor, double floor, Rect area)
+    {
+        double ease = t*t*(3-2*t);
+        double pulse = Math.Sin(t*Math.PI);
+        double sway = Math.Sin(ms * Math.PI / 310);
+        double lift = 0, tilt = 0, sy = 1, sx = 1;
+        int travel = dest >= start ? 1 : -1;
+        BitmapSource sprite = gaze[dir > 0 ? 4 : 12];
+        int flip = 1;
+        switch (p)
+        {
+            case Pose.Away: sprite = gaze[dir > 0 ? 12 : 4]; break;
+            case Pose.Up: sprite = gaze[dir > 0 ? 1 : 15]; break;
+            case Pose.Sky: sprite = gaze[dir > 0 ? 15 : 1]; break;
+            case Pose.Reverse: sprite = life[12]; flip = dir; break;
+            case Pose.Back: sprite = life[12]; flip = -dir; break;
+            case Pose.Turn: sprite = life[7]; flip = -dir; break;
+            case Pose.Blink: sprite = isMouse ? poses[6][4] : life[13]; break;
+            case Pose.Nuzzle: sprite = life[isMouse ? 2 : 6]; flip = isMouse ? dir : -dir; tilt = dir*2*pulse; break;
+            case Pose.Reach: sprite = life[3]; flip = dir; tilt = dir*3*pulse; break;
+            case Pose.Crouch: sprite = life[8]; flip = dir; break;
+            case Pose.Lick: sprite = life[9]; flip = dir; tilt = 5*dir*sway; lift = 3*sway; break;
+            case Pose.Tail: sprite = life[7]; flip = -dir; break;
+            case Pose.Flick: sprite = life[12]; flip = -dir; tilt = 3*sway; break;
+            case Pose.Walk:
+                sprite = life[(isMouse ? 10 : 14) + ms / 210 % 2]; flip = travel;
+                lift = Math.Abs(Math.Sin(ms * Math.PI / 210)) * (isMouse ? 5 : 2);
+                tilt = isMouse ? Math.Sin(ms * Math.PI / 210)*3 : 0;
+                break;
+            case Pose.Run:
+                sprite = poses[travel > 0 ? RunRight : RunLeft][ms / 90 % 8];
+                break;
+            case Pose.Hop:
+                sprite = poses[Jump][Math.Min(4,(int)(t*5))]; lift = 19*pulse; tilt = travel*7*pulse; break;
+            case Pose.Nap: sprite = poses[Sleep][2 + ms/500 % 2]; flip = -dir; break;
+            case Pose.Loaf: sprite = poses[Sleep][1]; flip = -dir; break;
+            case Pose.Shake: sprite = poses[5][3]; tilt = sway*4; break;
+            case Pose.Paw: sprite = poses[Wave][2]; flip = -dir; break;
+            case Pose.Clean: sprite = poses[Groom][Math.Min(3,ms/330)]; break;
+            case Pose.Stretch: sprite = poses[Wake][2]; flip = -dir; break;
+            case Pose.Open: sprite = poses[Wake][Math.Min(1,ms/300)]; break;
+            case Pose.Outfit: sprite = life[isMouse ? 1 : 5]; sy = 1-.012*pulse; break;
+            case Pose.Hang: sprite = life[isMouse ? 0 : 4]; break;
+            case Pose.Land: sprite = poses[0][0]; sy = 1 - .12 * Math.Sin(t*2*Math.PI)*(1-t); sx = 1+(1-sy)*.45; break;
+            case Pose.Pet:
+                sprite = isMouse ? poses[6][4] : life[13]; tilt = sway*3; lift = pulse*6; break;
+            case Pose.Startled: sprite = poses[5][Math.Min(4,(int)(5*t))]; break;
+            case Pose.Stern: sprite = poses[0][0]; tilt = -dir*4*pulse; break;
+            case Pose.WaveHello: sprite = poses[Wave][Math.Min(3,(int)(4*t))]; flip = -dir; break;
+            case Pose.Bow: sprite = poses[5][Math.Min(7,(int)(8*t))]; break;
+            case Pose.Adjust: sprite = life[5]; tilt = 7*sway*(1-t); break;
+        }
+        Left = Clamp(start + (dest-start)*ease - Width/2, area.Left, area.Right-Width);
+        Top = Clamp(prevFloor + (floor-prevFloor)*ease - Height - lift*Unit, area.Top, area.Bottom-Height);
+        picture.Source = sprite;
+        if (p == Pose.Run && runPoseTransform != null) picture.RenderTransform = runPoseTransform;
+        else
+        {
+            // Life frames include 24 pixels of padding on either side. Keep the paw baseline fixed.
+            double scale = sprite.PixelWidth == 240 ? 1.25 : 1;
+            var m = Matrix.Identity;
+            m.Scale(flip*sx*scale, sy*scale);
+            m.Rotate(tilt);
+            m.Translate(0, Height/208 * (48*(scale-1) + 38*(1-sy)));
+            picture.RenderTransform = new MatrixTransform(m);
+        }
+        FramesShown++;
+    }
+}
