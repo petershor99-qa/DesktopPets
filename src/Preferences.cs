@@ -65,7 +65,7 @@ internal sealed partial class CatWindow
     private static Window panel;
     private DateTime quietUntil,flushAt;
     private int gazeCredit;
-    private int Weight(int id){return prefs.Get("play."+id,1,2);}
+    private int Weight(int id){return prefs.Get("play."+id,Fantasy(id)?0:1,2);}
     private bool Allowed(int id){return Weight(id)>0;}
     private int Pick(int first,int count,Predicate<int> eligible)
     {

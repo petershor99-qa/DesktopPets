@@ -10,7 +10,7 @@ if (!(Test-Path -LiteralPath $compiler)) {
 $build = Join-Path $PSScriptRoot 'build'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 $exe = Join-Path $build 'DesktopPets.exe'
-$assetNames = 'shishonka.png','mouse.png','shishonka-extra.png','mouse-extra.png','mouse-wave-fixed.png','life.png','m-habits.png','s-habits.png'
+$assetNames = 'shishonka.png','mouse.png','shishonka-extra.png','mouse-extra.png','mouse-wave-fixed.png','life.png','m-habits.png','s-habits.png','home.png','purr.wav'
 $resources = foreach ($name in $assetNames) {
     $path = Join-Path $PSScriptRoot "assets\$name"
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing sprite sheet: $name" }

@@ -36,6 +36,12 @@ internal sealed partial class CatWindow
     {
         if (away == value || dragStart.HasValue || OtherCat.dragStart.HasValue) return;
         away = OtherCat.away = value;
+        if(!value && real && Mode==0 && Meetings!=0 && prefs.Get("door",1,1)>0 && WorkArea().Contains(new Point(OtherCat.CenterX,OtherCat.Top+OtherCat.Height/2)))
+        {
+            ResetStrokes();OtherCat.ResetStrokes();
+            HomeScene(600);
+            return;
+        }
         foreach (var cat in new[] { this, OtherCat })
         {
             cat.CancelScene();
@@ -137,6 +143,7 @@ internal sealed partial class CatWindow
             else if(Allowed(400)) DressUp(); else Rest();
             return;
         }
+        if(AutoHome(cat))return;
         int temper=prefs.Get(Key("temper"),0,2);
         if(temper==1 && random.Next(3)==0)mood=Mood.Playful;
         if(temper==2 && random.Next(3)==0)

@@ -31,12 +31,12 @@ internal sealed partial class CatWindow
     private static readonly string[] BasicNames={"В покое","Бег вправо","Бег влево","Взмах лапкой","Прыжок","Смущение",
         "Любопытство","Прищур","Ласка","Сон","Пробуждение","Умывание","Зевок"};
     private static readonly string[] PersonalNames={"Примерить костюм","Прогулка","Наблюдение и охота","Ласка","Скучала","На ручках"};
-    private static readonly string[] Sections={"Все сцены","Вдвоём","Игрушки и истории","Привычки","Движения","Характер","Пасхалки"};
+    private static readonly string[] Sections={"Все сцены","Вдвоём","Игрушки и истории","Привычки","Движения","Характер","Пасхалки","Дома"};
     private sealed class Entry
     {
         public int Id,Category;
         public string Name;
-        public bool Manual {get{return Id==104 || Id==310 || Id==404 || Id==405;}}
+        public bool Manual {get{return Id==600 || Id==610 || Id==611 || Id==104 || Id==310 || Id==404 || Id==405;}}
     }
     private static List<Entry> Catalog()
     {
@@ -45,13 +45,14 @@ internal sealed partial class CatWindow
             for(int j=0;j<names.Length;j++)
                 list.Add(new Entry{Id=start+j,Category=cat,Name=names[j]});
         };
-        add(ClassicNames,0,1);add(Titles,ClassicCount,1);add(WorldNames,100,2);
+        add(HomeNames,600,7);add(ClassicNames,0,1);add(Titles,ClassicCount,1);add(WorldNames,100,2);
         add(HabitNames,200,3);add(BasicNames,300,4);add(PersonalNames,400,5);
         add(new[]{"Парад двух величеств"},500,6);
         return list;
     }
     private void Perform(int id)
     {
+        if(id>=600){HomeScene(id);return;}
         CancelScene();
         if(id==500)RoyalRace();
         else if(id==405){
@@ -109,7 +110,7 @@ internal sealed partial class CatWindow
         }
         private void Paint()
         {
-            Story s=a.story;
+            Story s=a.story ?? b.story;
             Window[] actors={a,b,s==null?null:s.First,s==null?null:s.Second};
             Rect r=Rect.Empty;
             foreach(var w in actors)if(w!=null && w.IsVisible)r.Union(new Rect(w.Left,w.Top,w.Width,w.Height));

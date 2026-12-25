@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 
 internal sealed partial class CatWindow
 {
-    private enum Toy { Yarn, Box, Butterfly, Laser, Ball, Cucumber, Fish, Wish, Tea, Milk, LeftFish, RightFish }
+    private enum Toy { Yarn, Box, Butterfly, Laser, Ball, Cucumber, Fish, Wish, Tea, Milk, LeftFish, RightFish, Door }
     private sealed class Prop : Window
     {
         [DllImport("user32.dll", EntryPoint="GetWindowLongW")]
@@ -20,7 +20,7 @@ internal sealed partial class CatWindow
         public Prop(Toy kind, CatWindow owner, bool grab)
         {
             Kind=kind;
-            double size=kind==Toy.Box?182:kind==Toy.Wish?88:kind==Toy.Laser?24:
+            double size=kind==Toy.Door?167:kind==Toy.Box?182:kind==Toy.Wish?88:kind==Toy.Laser?24:
                 kind==Toy.Ball?42:kind==Toy.Yarn?51:kind==Toy.Butterfly?48:70;
             Width=Height=size;
             WindowStyle=WindowStyle.None;
@@ -73,6 +73,14 @@ internal sealed partial class CatWindow
                 Action<string,double,double,double> dot=(c,x,y,r)=>g.DrawEllipse(Paint(c),null,new Point(x,y),r,r);
                 switch(k)
                 {
+                    case Toy.Door:
+                        path("FCE2B0","M21,91 V8 Q21,4 26,4 H74 Q79,4 79,8 V91 Z");
+                        path("FFF3CD","M26,90 V10 H74 V90 Z");
+                        path("92B7AF","M28,10 L64,17 V94 L28,89 Z");
+                        path("B3D4C1","M33,18 L59,23 V48 L33,45 Z");
+                        path("76A298","M33,52 L59,55 V86 L33,82 Z");
+                        dot("563641",57,51,3.8);dot("FFD389",57,50,2.7);
+                        path("CB855D","M21,92 L79,92 L85,98 H15 Z");break;
                     case Toy.Yarn:
                         path(null,"M50,75 Q79,91 88,78 Q95,71 96,88");
                         g.DrawEllipse(Paint("DE638B"),ink,new Point(45,48),39,39);

@@ -46,7 +46,7 @@ internal sealed partial class CatWindow
     {
         Look, Away, Up, Sky, Reverse, Back, Blink, Nuzzle, Reach, Crouch, Lick, Tail, Flick,
         Walk, Run, Hop, Nap, Loaf, Shake, Paw, Clean, Stretch, Open, Outfit,
-        Hang, Land, Pet, Startled, Stern, WaveHello, Bow, Turn, Adjust, ChaseTail, Scratch, Side, Belly, Knead, Inhale, Sneeze, Dream, Taste, Wiggle, LongStretch, Watch, Chew, Guard, Retreat
+        Hang, Land, Pet, Startled, Stern, WaveHello, Bow, Turn, Adjust, ChaseTail, Scratch, Side, Belly, Knead, Inhale, Sneeze, Dream, Taste, Wiggle, LongStretch, Watch, Chew, Guard, Retreat, Shin, Rub, Arch, Curl, Ask, Sniff, Eat, Fed, Climb, Balance, Lap, Purr, Quilt, Feet, Nest, Basket, Judge
     }
 
     // One clock drives both actors. Destinations are absolute window centres and floor levels in DIPs.
@@ -118,6 +118,7 @@ internal sealed partial class CatWindow
         }
         public void Draw(int elapsed)
         {
+            if (Aim != null && elapsed >= Steps[0].Duration) { Aim(); Aim=null; }
             int step = 0;
             double x = ax, y = bx, f = af, g = bf;
             foreach (Cue c in Steps)
@@ -138,6 +139,7 @@ internal sealed partial class CatWindow
         public void Finish(bool completed)
         {
             clock.Stop();
+            StopPurr();
             ClearObjects();
             Release(A, completed);
             if (B != null) Release(B, completed);
@@ -231,6 +233,18 @@ internal sealed partial class CatWindow
             case Pose.Chew: sprite = habits[8+ms/410%2]; sy=1+.035*Math.Sin(ms*.023); flip=-dir; break;
             case Pose.Guard: sprite = poses[Jump][1]; sx=1.065; break;
             case Pose.Retreat: sprite=life[10+ms/230%2]; flip=dir; break;
+            case Pose.Shin: case Pose.Rub: case Pose.Arch: case Pose.Curl:
+            case Pose.Ask: case Pose.Sniff: case Pose.Eat: case Pose.Fed:
+            case Pose.Climb: case Pose.Balance: case Pose.Lap: case Pose.Purr:
+            case Pose.Quilt: case Pose.Feet: case Pose.Nest: case Pose.Basket:
+                sprite=home[(int)p-(int)Pose.Shin];
+                if(p==Pose.Eat)sy=1-.033*Math.Abs(Math.Sin(ms*.011));
+                if(p==Pose.Purr)sy=1+.016*Math.Sin(ms*.005)+.003*Math.Sin(ms*.083);
+                if(p==Pose.Feet || p==Pose.Basket)sy=1+.021*Math.Sin(ms*.0037);
+                if(p==Pose.Balance || p==Pose.Rub)sy=1-.024*pulse;
+                if(p==Pose.Sniff || p==Pose.Eat || p==Pose.Fed)flip=dir;
+                break;
+            case Pose.Judge: sprite=t>.38 && t<.52?poses[5][2]:poses[0][0]; tilt=-4*pulse;break;
             case Pose.Adjust: sprite = life[5]; tilt = 7*sway*(1-t); break;
         }
         Left = Clamp(start + (dest-start)*ease - Width/2, area.Left, area.Right-Width);

@@ -34,6 +34,7 @@ internal sealed partial class CatWindow
         var startup=Toggle("Запускать при входе в Windows",Startup(null),v=>{});
         startup.Click+=delegate {startup.IsChecked=Startup(startup.IsChecked==true);};
         p.Children.Add(startup);
+        p.Children.Add(Toggle("Мурчание Шышоньки · звуковой эффект",prefs.Get("purr",0,1)>0,v=>Store("purr",v?1:0)));
         view.Children.Add(Card(p));
         p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("Режим рабочего стола",16,true));
@@ -72,7 +73,7 @@ internal sealed partial class CatWindow
     private Window CreatePanel()
     {
         double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-18)/910,(SystemParameters.WorkArea.Height-45)/840));
-        var w=new Window{Title="DesktopPets   /   2.0",Width=910*scale+16,
+        var w=new Window{Title="DesktopPets   /   2.1",Width=910*scale+16,
             Height=840*scale+39,MinWidth=390,MinHeight=350,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=ColorOf("F6F5FB"),
             FontFamily=new FontFamily("Segoe UI"),FontSize=14};
@@ -97,7 +98,7 @@ internal sealed partial class CatWindow
         gallery.Children.Add(Card(left));gallery.Children.Add(Card(right));
         var all=Catalog();
         var search=new TextBox{Padding=new Thickness(7),Margin=new Thickness(0,0,0,9),ToolTip="Поиск по названию"};
-        var list=new ListBox{Height=484,BorderThickness=new Thickness(0),FontSize=14};
+        var list=new ListBox{Height=451,BorderThickness=new Thickness(0),FontSize=14};
         ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);
         var title=LabelFor("",22,true);
         var note=LabelFor("",13,false,"635F76");note.Margin=new Thickness(0,10,0,15);
@@ -106,24 +107,27 @@ internal sealed partial class CatWindow
         int section=0;
         var actions=new WrapPanel();
         var controls=new StackPanel();
+        var picker=new StackPanel();
         Action refresh=null,show=null;
         show=delegate {
             if(current==null)return;
             stage.Visibility=Visibility.Visible;actions.IsEnabled=true;
             int id=current.Id;
+            picker.Visibility=id>=600?Visibility.Collapsed:Visibility.Visible;
             title.Text=current.Name;
             stage.Play(chosen,id);
             controls.Children.Clear();
-            if(current.Manual)controls.Children.Add(LabelFor("Только вручную или в ответ на действие.",13));
+            if(id==600)controls.Children.Add(Toggle("Встречать после пяти минут отсутствия",prefs.Get("door",1,1)>0,v=>Store("door",v?1:0)));
+            else if(current.Manual)controls.Children.Add(LabelFor("Только вручную или в ответ на действие.",13));
             else controls.Children.Add(SelectFrom(new[]{"Вручную","Обычная","★  Любимая"},
                 Weight(id),v=>{Store("play."+id,v);refresh();}));
-            note.Text=id==104?"На рабочем столе зажми мяч левой кнопкой и брось его.":"Ручной запуск доступен при любой частоте. Настройки сохраняются автоматически.";
+            note.Text=id>=600?HomeNotes[id-600]:id==104?"На рабочем столе зажми мяч левой кнопкой и брось его.":"Ручной запуск доступен при любой частоте. Настройки сохраняются автоматически.";
         };
         bool filling=false;
         refresh=delegate {
             filling=true;
             list.Items.Clear();
-            int selected=section==0 && current==null && search.Text.Length==0?40:0;
+            int selected=0;
             foreach(var e in all)
             {
                 if(section>0 && section!=e.Category)continue;
@@ -166,8 +170,9 @@ internal sealed partial class CatWindow
         sceneBox.Children.Add(new System.Windows.Shapes.Ellipse{Width=360,Height=20,Fill=ColorOf("D7CDF8"),VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,12)});
         sceneBox.Children.Add(stage);
         right.Children.Add(new Border{Background=new LinearGradientBrush(Color.FromRgb(238,232,255),Color.FromRgb(225,217,253),90),CornerRadius=new CornerRadius(16),Child=sceneBox,Margin=new Thickness(0,8,0,14)});
-        right.Children.Add(LabelFor("Кошка для одиночных действий",13));
-        right.Children.Add(SelectFrom(new[]{"Мышонька","Шышонька"},0,i=>{chosen=i==0?MouseCat:this;show();}));
+        right.Children.Add(picker);
+        picker.Children.Add(LabelFor("Кошка для одиночных действий",13));
+        picker.Children.Add(SelectFrom(new[]{"Мышонька","Шышонька"},0,i=>{chosen=i==0?MouseCat:this;show();}));
         actions.Children.Add(ButtonFor("▶   На рабочем столе",delegate {
             if(current==null)return;
             if(paused)ChangeMode(0);w.Close();chosen.Perform(current.Id);
