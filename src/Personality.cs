@@ -127,6 +127,11 @@ internal sealed partial class CatWindow
         if (CanMeet(cat))
         {
             if (isMouse && cat.row == Sleep && !recent.Contains(26)) { StartPair(26); return; }
+            if (cat.row == 0 && isMouse && mood != Mood.Spooked && random.Next(100)<17)
+            {
+                RandomWorld();
+                return;
+            }
             if (cat.row == 0 && (mood == Mood.Spooked || random.Next(100) < (isMouse ? 26 : 9)))
             {
                 int id = ChooseScene(random.Next(100));
@@ -149,6 +154,7 @@ internal sealed partial class CatWindow
             BeginAction(random.Next(3)==0 ? Sleep : Groom);
             return;
         }
+        if (roll >= 30 && roll < (isMouse ? 58 : 51)) { RandomHabit(); return; }
         if (isMouse && roll < 12 && now >= huntingDue) { Investigate(); return; }
         if (!isMouse && roll < 23) { Investigate(); return; }
         if (isMouse && roll >= 12 && roll < 20) { Patrol(); return; }

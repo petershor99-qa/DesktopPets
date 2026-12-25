@@ -8,10 +8,10 @@ using System.Windows.Media.Imaging;
 
 internal sealed partial class CatWindow
 {
-    private static readonly BitmapSource[] life = LoadLife();
-    private static BitmapSource[] LoadLife()
+    private static readonly BitmapSource[] life = LoadLife("life.png");
+    private static BitmapSource[] LoadLife(string file)
     {
-        using (var stream = typeof(CatWindow).Assembly.GetManifestResourceStream("life.png"))
+        using (var stream = typeof(CatWindow).Assembly.GetManifestResourceStream(file))
         {
             var sheet = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
             if (sheet.PixelWidth != 960 || sheet.PixelHeight != 832) throw new FormatException("life.png");
@@ -46,7 +46,7 @@ internal sealed partial class CatWindow
     {
         Look, Away, Up, Sky, Reverse, Back, Blink, Nuzzle, Reach, Crouch, Lick, Tail, Flick,
         Walk, Run, Hop, Nap, Loaf, Shake, Paw, Clean, Stretch, Open, Outfit,
-        Hang, Land, Pet, Startled, Stern, WaveHello, Bow, Turn, Adjust
+        Hang, Land, Pet, Startled, Stern, WaveHello, Bow, Turn, Adjust, ChaseTail, Scratch, Side, Belly, Knead, Inhale, Sneeze, Dream, Taste, Wiggle, LongStretch, Watch, Chew, Guard, Retreat
     }
 
     // One clock drives both actors. Destinations are absolute window centres and floor levels in DIPs.
@@ -61,7 +61,7 @@ internal sealed partial class CatWindow
         }
     }
 
-    private sealed class Story
+    private sealed partial class Story
     {
         public readonly CatWindow A, B;
         public readonly List<Cue> Steps = new List<Cue>();
@@ -107,11 +107,13 @@ internal sealed partial class CatWindow
         {
             if (sender != A) return;
             int ms = (int)clock.ElapsedMilliseconds;
+            if (HoldBall(ms)) return;
             if (ms >= Total) { Draw(Total); Finish(true); }
             else Draw(ms);
         }
         public void Draw(int elapsed)
         {
+            int step = 0;
             double x = ax, y = bx, f = af, g = bf;
             foreach (Cue c in Steps)
             {
@@ -120,8 +122,10 @@ internal sealed partial class CatWindow
                     double t = (double)elapsed / c.Duration;
                     A.RenderPose(c.A, Direction, elapsed, t, x, c.X, f, c.FloorA, Area);
                     if (B != null) B.RenderPose(c.B, -Direction, elapsed, t, y, c.Y, g, c.FloorB, Area);
+                    DrawObjects(step, elapsed, t);
                     return;
                 }
+                step++;
                 x = c.X; y = c.Y; f = c.FloorA; g = c.FloorB;
                 elapsed -= c.Duration;
             }
@@ -129,6 +133,7 @@ internal sealed partial class CatWindow
         public void Finish(bool completed)
         {
             clock.Stop();
+            ClearObjects();
             Release(A, completed);
             if (B != null) Release(B, completed);
         }
@@ -205,6 +210,21 @@ internal sealed partial class CatWindow
             case Pose.Stern: sprite = poses[0][0]; tilt = -dir*4*pulse; break;
             case Pose.WaveHello: sprite = poses[Wave][Math.Min(3,(int)(4*t))]; flip = -dir; break;
             case Pose.Bow: sprite = poses[5][Math.Min(7,(int)(8*t))]; break;
+            case Pose.ChaseTail: sprite = habits[15]; flip = dir; tilt = dir*5*sway; break;
+            case Pose.Scratch: sprite = habits[ms/120%2]; tilt = -2*Math.Sin(ms*.026); break;
+            case Pose.Side: sprite = habits[2]; break;
+            case Pose.Belly: sprite = habits[3]; tilt = 3*sway; break;
+            case Pose.Knead: sprite = habits[4 + ms/280%2]; sy = 1-.025*Math.Abs(sway); break;
+            case Pose.Inhale: sprite = habits[6]; sy = 1+.022*pulse; break;
+            case Pose.Sneeze: sprite = habits[7]; sy = 1-.105*pulse; break;
+            case Pose.Dream: sprite = habits[8 + (ms%950<360 ? ms/120%2 : 0)]; flip=-dir; break;
+            case Pose.Taste: sprite = habits[10 + (ms%940>430 && ms%940<760 ? 1 : 0)]; break;
+            case Pose.Wiggle: sprite = habits[12+ms/205%2]; flip=dir; tilt=dir*2*sway; break;
+            case Pose.LongStretch: sprite = habits[14]; flip=dir; sx=1+.025*pulse; break;
+            case Pose.Watch: sprite = gaze[(dir>0 ? 14+(int)(t*5) : 18-(int)(t*5))%16]; break;
+            case Pose.Chew: sprite = habits[8+ms/410%2]; sy=1+.035*Math.Sin(ms*.023); flip=-dir; break;
+            case Pose.Guard: sprite = poses[Jump][1]; sx=1.065; break;
+            case Pose.Retreat: sprite=life[10+ms/230%2]; flip=dir; break;
             case Pose.Adjust: sprite = life[5]; tilt = 7*sway*(1-t); break;
         }
         Left = Clamp(start + (dest-start)*ease - Width/2, area.Left, area.Right-Width);

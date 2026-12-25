@@ -12,8 +12,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.1.0-rc.1")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.2.0-rc.1")]
 [assembly: System.Reflection.AssemblyTitle("Desktop Pets")]
 
 internal static class DesktopPets
@@ -59,7 +59,7 @@ internal static class DesktopPets
                         check.Stop();
                         bool moved = shishka.Left > shishkaStart + 20 && mouse.Left < mouseStart - 20;
                         bool positionsWork = shishka.CheckPosition() && mouse.CheckPosition();
-                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka);
+                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka);
                         app.Shutdown(gazeWorks && moved && positionsWork && meetingWorks && shishka.IsLoaded && mouse.IsLoaded &&
                             shishka.FramesShown > 4 && mouse.FramesShown > 4 ? 0 : 2);
                     };
@@ -131,6 +131,7 @@ internal sealed partial class CatWindow : Window
     public CatWindow(string name, string resource, double left, double top, bool smoke)
     {
         isMouse = resource == "mouse.png";
+        habits = LoadLife(isMouse ? "m-habits.png" : "s-habits.png");
         poses = ReadPoses(resource, out gaze);
         Title = name;
         hasCleanWave = resource != "mouse.png" ||
@@ -246,6 +247,7 @@ internal sealed partial class CatWindow : Window
         menu.Opened += delegate { together.IsEnabled = OtherCat != null && OtherCat.IsVisible; };
         menu.Items.Add(together);
         AddLifeMenu(menu);
+        AddWorldMenu(menu);
 
         var size = new MenuItem { Header = "Размер" };
         AddMenuAction(size, "Поменьше", delegate { SetSize(0.85); });

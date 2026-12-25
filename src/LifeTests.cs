@@ -107,4 +107,57 @@ internal sealed partial class CatWindow
         other.SetSize(1);
         return true;
     }
+
+    public bool CheckWorld(CatWindow other)
+    {
+        int windows = Application.Current.Windows.Count;
+        foreach(var c in new[]{this,other})
+        {
+            for(int id=0;id<HabitNames.Length;id++)
+            {
+                c.Habit(id);
+                var active=c.story;
+                for(int ms=0;ms<active.Total;ms+=125)
+                {
+                    active.Draw(ms);
+                    if(!c.Inside(active.Area))return false;
+                }
+                active.Finish(true);
+                c.Rest();
+            }
+        }
+        var bounds=WorkArea();
+        foreach(int dir in new[]{1,-1})
+        {
+            SetSize(dir==1?.85:1.15);
+            for(int id=0;id<WorldNames.Length;id++)
+            {
+                Left=dir==1?bounds.Left:bounds.Right-Width;
+                other.Left=Left+dir*195;
+                other.World(id);
+                var active=story;
+                if(active==null || active.B!=other)return false;
+                if(id==4)
+                {
+                    if(!active.Waiting)return false;
+                    active.Throw(new Point(CenterX,Top+35),new Vector(dir*3000,-1900));
+                }
+                int at=0;
+                foreach(var step in active.Steps)
+                {
+                    active.Draw(at+step.Duration*2/3);
+                    if(!Inside(bounds)||!other.Inside(bounds))return false;
+                    foreach(var item in new[]{active.First,active.Second})
+                        if(item!=null && item.IsVisible && (item.Left<bounds.Left-2 || item.Top<bounds.Top-2 ||
+                          item.Left+item.Width>bounds.Right+2 || item.Top+item.Height>bounds.Bottom+2)) return false;
+                    at+=step.Duration;
+                }
+                if(dir==1){other.Lift(); other.Land(); other.CancelScene();}
+                else active.Finish(true);
+                if(story!=null || other.story!=null || Application.Current.Windows.Count!=windows)return false;
+            }
+        }
+        SetSize(1);
+        return true;
+    }
 }
