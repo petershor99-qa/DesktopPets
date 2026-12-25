@@ -132,7 +132,7 @@ internal sealed partial class CatWindow
         int d=CenterX<=cat.CenterX?1:-1;
         var s=new Story(this,cat,d);
         Remember(100+id);
-        nextMeeting=cat.nextMeeting=DateTime.UtcNow.AddSeconds(42);
+        nextMeeting=cat.nextMeeting=DateTime.UtcNow.AddSeconds(42*MeetingDelay);
         double mid=Clamp((CenterX+cat.CenterX)/2,s.Area.Left+250,s.Area.Right-250);
         double a=mid-d*114,b=mid+d*114,y=s.Floor;
         double close=mid-d*69;

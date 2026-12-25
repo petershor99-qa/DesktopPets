@@ -12,8 +12,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.2.0-rc.2")]
+[assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.0.0")]
 [assembly: System.Reflection.AssemblyTitle("Desktop Pets")]
 
 internal static class DesktopPets
@@ -43,6 +43,7 @@ internal static class DesktopPets
                 {
                     shishka.OtherCat = mouse;
                     mouse.OtherCat = shishka;
+                    shishka.Install();
                     shishka.WatchInactivity();
                 }
                 if (smoke)
@@ -59,7 +60,7 @@ internal static class DesktopPets
                         check.Stop();
                         bool moved = shishka.Left > shishkaStart + 20 && mouse.Left < mouseStart - 20;
                         bool positionsWork = shishka.CheckPosition() && mouse.CheckPosition();
-                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka);
+                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka) && mouse.CheckPanel(shishka);
                         app.Shutdown(gazeWorks && moved && positionsWork && meetingWorks && shishka.IsLoaded && mouse.IsLoaded &&
                             shishka.FramesShown > 4 && mouse.FramesShown > 4 ? 0 : 2);
                     };
@@ -128,11 +129,16 @@ internal sealed partial class CatWindow : Window
     private bool isDragging;
     public int FramesShown { get; private set; }
 
-    public CatWindow(string name, string resource, double left, double top, bool smoke)
+    public CatWindow(string name, string resource, double left, double top, bool smoke, CatWindow model=null)
     {
         isMouse = resource == "mouse.png";
-        habits = LoadLife(isMouse ? "m-habits.png" : "s-habits.png");
-        poses = ReadPoses(resource, out gaze);
+        preview=model!=null;
+        if(preview){habits=model.habits;poses=model.poses;gaze=model.gaze;}
+        else
+        {
+            habits = LoadLife(isMouse ? "m-habits.png" : "s-habits.png");
+            poses = ReadPoses(resource, out gaze);
+        }
         Title = name;
         hasCleanWave = resource != "mouse.png" ||
             typeof(CatWindow).Assembly.GetManifestResourceInfo("mouse-wave-fixed.png") != null;
@@ -151,7 +157,7 @@ internal sealed partial class CatWindow : Window
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
-        ShowInTaskbar = resource == "shishonka.png";
+        ShowInTaskbar = false;
         ShowActivated = false;
         Topmost = true;
         if (smoke) Opacity = 0;
@@ -176,7 +182,7 @@ internal sealed partial class CatWindow : Window
         {
             if (!dragStart.HasValue)
             {
-                if (e.LeftButton == MouseButtonState.Released && e.RightButton == MouseButtonState.Released)
+                if (!paused && e.LeftButton == MouseButtonState.Released && e.RightButton == MouseButtonState.Released)
                     Stroke(e.GetPosition(this), Environment.TickCount);
                 return;
             }
@@ -197,7 +203,7 @@ internal sealed partial class CatWindow : Window
             bool dragged = isDragging;
             if (dragged) { Land(); SavePosition(positionFile); }
             EndDrag();
-            if (!dragged) ReactToClick();
+            if (!dragged && !paused) ReactToClick();
         };
         picture.LostMouseCapture += delegate
         {
@@ -206,10 +212,17 @@ internal sealed partial class CatWindow : Window
         };
 
         var menu = new ContextMenu();
+        var settings = new MenuItem {Header="Галерея и настройки…"};
+        settings.Click+=delegate {Leader.OpenPanel();};
+        menu.Items.Add(settings);
+        var resume=new MenuItem{Header="Возобновить"};
+        resume.Click+=delegate {Leader.ChangeMode(0);};
+        menu.Items.Add(resume);
+        menu.Items.Add(new Separator());
         var play = new MenuItem { Header = "Случайная анимация" };
         play.Click += delegate { PlayRandom(); };
         var pin = new MenuItem { Header = "Поверх окон", IsCheckable = true, IsChecked = true };
-        pin.Click += delegate { Topmost = pin.IsChecked; };
+        pin.Click += delegate { Topmost = pin.IsChecked; Store(Key("pin"),Topmost?1:0); };
         var quit = new MenuItem { Header = "Закрыть обоих питомцев" };
         quit.Click += delegate { Application.Current.Shutdown(); };
         menu.Items.Add(play);
@@ -237,15 +250,23 @@ internal sealed partial class CatWindow : Window
             AddMenuAction(together, "Дай лапу", delegate { PlayTogether(HighFiveScene); });
             AddMenuAction(together, "Засада", delegate { PlayTogether(AmbushScene); });
         }
-        menu.Opened += delegate { together.IsEnabled = OtherCat != null && OtherCat.IsVisible; };
+        menu.Opened += delegate {
+            pin.IsChecked=Topmost;
+            resume.Visibility=paused ? Visibility.Visible : Visibility.Collapsed;
+            foreach(var entry in menu.Items)
+            {
+                var item=entry as MenuItem;
+                if(item!=null)item.IsEnabled=!paused || item==resume || item==settings || item==quit || item==pin;
+            }
+        };
         menu.Items.Add(together);
         AddLifeMenu(menu);
         AddWorldMenu(menu);
 
         var size = new MenuItem { Header = "Размер" };
-        AddMenuAction(size, "Поменьше", delegate { SetSize(0.85); });
-        AddMenuAction(size, "Обычный", delegate { SetSize(1); });
-        AddMenuAction(size, "Побольше", delegate { SetSize(1.15); });
+        AddMenuAction(size, "Поменьше", delegate { SetSize(0.85); Store(Key("size"),0); });
+        AddMenuAction(size, "Обычный", delegate { SetSize(1); Store(Key("size"),1); });
+        AddMenuAction(size, "Побольше", delegate { SetSize(1.15); Store(Key("size"),2); });
         menu.Items.Add(size);
         menu.Items.Add(pin);
         menu.Items.Add(new Separator());
@@ -401,9 +422,16 @@ internal sealed partial class CatWindow : Window
             gazeSpacingIndex = (gazeSpacingIndex + 1) % GazeSpacing.Length;
         }
         if (restsUntilGaze > 0) restsUntilGaze--;
+        int gazeRate=prefs.Get(Key("gaze"),30);
+        if(gazeRate!=30)
+        {
+            gazeCredit+=gazeRate;
+            tracksCursorThisRest=gazeCredit>=100;
+            if(tracksCursorThisRest)gazeCredit-=100;
+        }
         idleClock.Restart();
         lastCursor = null;
-        nextAction = DateTime.UtcNow.AddMilliseconds(random.Next(3500, 10000));
+        nextAction = DateTime.UtcNow.AddMilliseconds(random.Next(3500, 10000)*(Activity==0?2.2:Activity==2?.55:1));
         ShowFrame();
     }
 
@@ -422,6 +450,7 @@ internal sealed partial class CatWindow : Window
         // The original mouse wave leaves a duplicate front paw on the ground.
         row = action == Wave && !hasCleanWave ? Jump : action;
         frame = 0;
+        if (row == Sleep && real) prefs.Count("sleep");
         if (row == Sleep) wakeAt = DateTime.UtcNow.AddSeconds(random.Next(9, 17));
         runElapsed = 0;
         runDuration = RunSeconds;
@@ -501,7 +530,9 @@ internal sealed partial class CatWindow : Window
             return false;
 
         if (story != null || other.story != null || away || other.away) return false;
+        if(Meetings==0 || Mode==1 || preview)return false;
         int choice = ChooseScene(random.Next(100));
+        if(choice<0)return false;
         if (choice >= ClassicCount) StartPair(choice);
         else StartMeeting(other, direction, now, choice);
         return true;
@@ -510,7 +541,7 @@ internal sealed partial class CatWindow : Window
     private void StartMeeting(CatWindow other, int direction, DateTime now, int scene)
     {
         Remember(scene);
-        nextMeeting = other.nextMeeting = now.AddSeconds(24);
+        nextMeeting = other.nextMeeting = now.AddSeconds(24*MeetingDelay);
         Face(direction);
         other.Face(-direction);
 
@@ -875,7 +906,7 @@ internal sealed partial class CatWindow : Window
             return;
         }
         if (dragStart.HasValue) return;
-        if (row == 0 && DateTime.UtcNow >= nextAction)
+        if (row == 0 && !preview && DateTime.UtcNow >= nextAction)
         {
             ChooseAction();
             return;

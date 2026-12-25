@@ -22,6 +22,9 @@ internal sealed partial class CatWindow
         presence.Interval = TimeSpan.FromSeconds(1);
         presence.Tick += delegate
         {
+            RefreshMode();
+            if(DateTime.UtcNow>=flushAt){prefs.Save();flushAt=DateTime.UtcNow.AddSeconds(30);}
+            if(paused)return;
             var info = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
             if (GetLastInputInfo(ref info))
                 SetAway(unchecked((uint)Environment.TickCount - info.Tick) >= 300000);
@@ -38,11 +41,12 @@ internal sealed partial class CatWindow
             cat.CancelScene();
             cat.ResetStrokes();
             if (value) cat.BeginAction(Sleep);
-            else cat.Welcome();
+            else if(Mode==1)cat.BeginAction(Wake);else cat.Welcome();
         }
     }
     private double CursorCenter()
     {
+        if(preview)return CenterX+150;
         var cursor = System.Windows.Forms.Cursor.Position;
         Point local = PointFromScreen(new Point(cursor.X,cursor.Y));
         Rect area = WorkArea();
@@ -65,7 +69,8 @@ internal sealed partial class CatWindow
         }
         s.Start();
     }
-    private void ScheduleOutfit() { costumeDue = DateTime.UtcNow.AddMinutes(random.Next(30,61)); }
+    private void ScheduleOutfit() { costumeDue = DateTime.UtcNow.AddMinutes(random.Next(30,61)/WeightFactor()); }
+    private double WeightFactor(){return Weight(400)==2 ? 1.5 : 1;}
     private void DressUp()
     {
         ScheduleOutfit();
@@ -117,25 +122,42 @@ internal sealed partial class CatWindow
         DateTime now = DateTime.UtcNow;
         CatWindow cat = OtherCat;
         if (away) { BeginAction(Sleep); return; }
+        if(Mode==1)
+        {
+            int calm=Pick(300,13,i=>i==309 || i==311 || i==312);
+            if(calm<0)Rest();else BeginAction(calm-300);
+            return;
+        }
         if (now >= costumeDue)
         {
-            if (!isMouse && random.Next(3)==0) Patrol();
-            else if (CanMeet(cat) && !isMouse && !cat.recent.Contains(22) && random.Next(4)==0) { ScheduleOutfit(); StartPair(22); }
-            else DressUp();
+            ScheduleOutfit();
+            if(CanMeet(cat) && Allowed(500) && !MouseCat.recent.Contains(500) && random.Next(4)<Weight(500)) RoyalRace();
+            else if (!isMouse && Allowed(401) && random.Next(3)<Weight(401)) Patrol();
+            else if (CanMeet(cat) && !isMouse && Allowed(22) && !cat.recent.Contains(22) && random.Next(4)<Weight(22)) { ScheduleOutfit(); StartPair(22); }
+            else if(Allowed(400)) DressUp(); else Rest();
+            return;
+        }
+        int temper=prefs.Get(Key("temper"),0,2);
+        if(temper==1 && random.Next(3)==0)mood=Mood.Playful;
+        if(temper==2 && random.Next(3)==0)
+        {
+            if(isMouse && Allowed(403))AskForLove();
+            else if(Allowed(204))Habit(4);
+            else Rest();
             return;
         }
         if (CanMeet(cat))
         {
-            if (isMouse && cat.row == Sleep && !recent.Contains(26)) { StartPair(26); return; }
+            if (isMouse && Allowed(26) && cat.row == Sleep && !recent.Contains(26)) { StartPair(26); return; }
             if (cat.row == 0 && isMouse && mood != Mood.Spooked && random.Next(100)<17)
             {
                 RandomWorld();
                 return;
             }
-            if (cat.row == 0 && (mood == Mood.Spooked || random.Next(100) < (isMouse ? 26 : 9)))
+            if (cat.row == 0 && (mood == Mood.Spooked || random.Next(100) < (temper==1?50:isMouse ? 26 : 9)))
             {
                 int id = ChooseScene(random.Next(100));
-                if (id < ClassicCount) PlayTogether(id); else StartPair(id);
+                if(id<0)Rest(); else if (id < ClassicCount) PlayTogether(id); else StartPair(id);
                 return;
             }
         }
@@ -144,24 +166,33 @@ internal sealed partial class CatWindow
         {
             bool seekingComfort = mood == Mood.Spooked;
             mood = Mood.Curious;
-            if (seekingComfort && cat != null && isMouse && !recent.Contains(25) &&
+            if (Meetings!=0 && Allowed(25) && seekingComfort && cat != null && isMouse && !recent.Contains(25) &&
                 !cat.dragStart.HasValue && cat.story == null && cat.row == 0 &&
                 cat.meetingUntil == DateTime.MinValue && WorkArea().Contains(new Point(cat.CenterX,cat.Top+cat.Height/2)))
             {
                 StartPair(25);
                 return;
             }
-            BeginAction(random.Next(3)==0 ? Sleep : Groom);
+            int relax=random.Next(3)==0 ? Sleep : Groom;
+            if(Allowed(300+relax)) BeginAction(relax); else Rest();
             return;
         }
         if (roll >= 30 && roll < (isMouse ? 58 : 51)) { RandomHabit(); return; }
-        if (isMouse && roll < 12 && now >= huntingDue) { Investigate(); return; }
-        if (!isMouse && roll < 23) { Investigate(); return; }
-        if (isMouse && roll >= 12 && roll < 20) { Patrol(); return; }
-        if (isMouse && roll >= 20 && roll < 29) { AskForLove(); return; }
+        if (Weight(402)==2 && roll>=75 && roll<82 && (!isMouse || (prefs.Get(Key("gaze"),30)>0 && now>=huntingDue))) {Investigate();return;}
+        if (Weight(401)==2 && isMouse && roll>=82 && roll<89) {Patrol();return;}
+        if (Weight(403)==2 && roll>=89) {if(isMouse)AskForLove();else Affection(false);return;}
+        if (Allowed(402) && prefs.Get(Key("gaze"),30)>0 && isMouse && roll < 12 && now >= huntingDue) { Investigate(); return; }
+        if (Allowed(402) && !isMouse && roll < 23) { Investigate(); return; }
+        if (Allowed(401) && isMouse && roll >= 12 && roll < 20) { Patrol(); return; }
+        if (Allowed(403) && isMouse && roll >= 20 && roll < 29) { AskForLove(); return; }
         int[] choices = isMouse ? MouseChoices : ShishkaChoices;
         int action;
         do { action = choices[random.Next(choices.Length)]; } while (action == lastAction);
+        if(!Allowed(300+action) || random.Next(3)==0)
+        {
+            int selected=Pick(300,13,i=>i!=310 && i-300!=lastAction);
+            action=selected<0?0:selected-300;
+        }
         lastAction = action;
         mood = action == Jump ? Mood.Playful : Mood.Curious;
         if (action == 0) Rest(); else BeginAction(action);
@@ -170,7 +201,7 @@ internal sealed partial class CatWindow
     private static readonly int[] ShishkaChoices = {0,0,0,1,2,Wave,Jump,5,6,7,8,Sleep,Groom,Groom,Yawn};
     private bool CanMeet(CatWindow cat)
     {
-        return cat != null && cat.story == null && !cat.dragStart.HasValue && !cat.away &&
+        return Meetings!=0 && Mode==0 && cat != null && cat.story == null && !cat.dragStart.HasValue && !cat.away &&
             cat.meetingUntil == DateTime.MinValue && DateTime.UtcNow >= cat.nextMeeting &&
             DateTime.UtcNow >= nextMeeting && WorkArea().Contains(new Point(cat.CenterX,cat.Top+cat.Height/2));
     }
@@ -185,6 +216,7 @@ internal sealed partial class CatWindow
     {
         isDragging = false;
         KeepInside();
+        if(paused){ Rest();return; }
         var s = new Story(this,null,1);
         s.Solo(380,Pose.Land,CenterX);
         if (!isMouse) s.Solo(1350,Pose.Clean,CenterX);
@@ -234,7 +266,7 @@ internal sealed partial class CatWindow
     {
         bool royal = story != null && story.Royal;
         mood = Mood.Cosy;
-        if (isMouse && prolonged && touching && CanMeet(OtherCat) && OtherCat.row == 0 && !recent.Contains(23))
+        if (isMouse && prolonged && touching && Allowed(23) && CanMeet(OtherCat) && OtherCat.row == 0 && !recent.Contains(23))
         { StartPair(23); return; }
         var s = new Story(this,null,1);
         s.Petting = true;

@@ -105,7 +105,8 @@ internal sealed partial class CatWindow
             cat.story = this;
             cat.row = 0;
             cat.frame = 0;
-            cat.timer.Interval = TimeSpan.FromMilliseconds(cat == A ? 25 : 120);
+            if(cat==A) cat.timer.Interval=TimeSpan.FromMilliseconds(25);
+            else cat.timer.Stop(); // The first actor renders both windows on the same clock.
         }
         public void Tick(CatWindow sender)
         {
@@ -149,6 +150,7 @@ internal sealed partial class CatWindow
                 cat.Top = Clamp(Floor-cat.Height, Area.Top, Area.Bottom-cat.Height);
             }
             cat.story = null;
+            if(cat==B && !cat.paused)cat.timer.Start();
             cat.picture.RenderTransform = Transform.Identity;
             if (completed && SleepAfter)
             {

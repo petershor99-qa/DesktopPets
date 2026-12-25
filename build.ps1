@@ -25,7 +25,7 @@ $references = @(
     '/reference:System.Drawing.dll'
 )
 $sources = (Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter '*.cs').FullName
-& $compiler /nologo /codepage:65001 /langversion:5 /target:winexe "/out:$exe" @references @resources @sources
+& $compiler /nologo /codepage:65001 /langversion:5 /target:winexe "/win32icon:$PSScriptRoot\assets\DesktopPets.ico" "/out:$exe" @references @resources @sources
 if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE." }
 
 if (!$SkipSmokeTest) {

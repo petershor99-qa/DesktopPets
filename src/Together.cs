@@ -36,6 +36,11 @@ internal sealed partial class CatWindow
     private void Remember(int id)
     {
         var history = isMouse || OtherCat == null ? recent : OtherCat.recent;
+        if(real)
+        {
+            prefs.Count("games");
+            if(id==11 || id==16 || id==20 || id==105)prefs.Count("scares");
+        }
         history.Enqueue(id);
         if (history.Count > 5) history.Dequeue();
     }
@@ -47,9 +52,9 @@ internal sealed partial class CatWindow
         else if (mood == Mood.Cosy) choice = 12;
         else if (mood == Mood.Playful && roll < 50) choice = 20;
         // The crown and the post-stroke story have their own triggers.
-        while (history.Contains(choice) || choice == 22 || choice == 23)
-            choice = (choice+1) % SceneCount;
-        return choice;
+        Predicate<int> valid=i=>i!=22 && i!=23 && !history.Contains(i);
+        if(valid(choice) && Allowed(choice) && random.Next(2)==0)return choice;
+        return Pick(0,SceneCount,valid);
     }
 
     private void StartPair(int id)
@@ -60,7 +65,7 @@ internal sealed partial class CatWindow
         CancelScene();
         cat.CancelScene();
         Remember(id);
-        nextMeeting = cat.nextMeeting = DateTime.UtcNow.AddSeconds(35);
+        nextMeeting = cat.nextMeeting = DateTime.UtcNow.AddSeconds(35*MeetingDelay);
         mood = cat.mood = Mood.Cosy;
         int d = cat.CenterX >= CenterX ? 1 : -1;
         var s = new Story(this, cat, d);

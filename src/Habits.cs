@@ -35,20 +35,18 @@ internal sealed partial class CatWindow
     private int lastHabit=-1;
     private void RandomHabit()
     {
-        int id;
-        do
+        int id=Pick(200,10,i=>i-200!=lastHabit);
+        if(random.Next(4)==0)
         {
-            id=random.Next(14);
-            if(id>=10) id=isMouse ? (id%2==0 ? 3 : 7) : (id%2==0 ? 4 : 9);
-        } while(id==lastHabit);
-        Habit(id);
+            int fav=isMouse?(random.Next(2)==0?203:207):(random.Next(2)==0?204:209);
+            if(Allowed(fav) && fav-200!=lastHabit)id=fav;
+        }
+        if(id<0)Rest();else Habit(id-200);
     }
     private void RandomWorld()
     {
-        int id;
-        do { id=random.Next(WorldNames.Length); }
-        while(id==4 || recent.Contains(100+id) || (id==12 && random.Next(8)!=0));
-        World(id);
+        int id=Pick(100,WorldNames.Length,i=>i!=104 && !recent.Contains(i) && (i!=112 || random.Next(8)==0));
+        if(id<0) Rest(); else World(id-100);
     }
     private void Habit(int id)
     {
