@@ -68,7 +68,7 @@ internal sealed partial class CatWindow
         public readonly Rect Area;
         public readonly int Direction;
         public readonly double Floor;
-        private readonly double ax, bx, af, bf;
+        private double ax, bx, af, bf;
         private readonly Stopwatch clock = new Stopwatch();
         public bool SleepAfter, Royal, Petting;
         public int Total;
@@ -78,10 +78,14 @@ internal sealed partial class CatWindow
             a.CancelScene();
             if (b != null) b.CancelScene();
             Area = a.WorkArea();
-            ax = a.CenterX; af = a.Top + a.Height;
-            bx = b == null ? ax : b.CenterX; bf = b == null ? af : b.Top + b.Height;
+            CaptureStarts();
             Floor = Clamp(b == null ? af : Math.Max(af, bf),
                 Area.Top + Math.Max(a.Height, b == null ? 0 : b.Height), Area.Bottom);
+        }
+        private void CaptureStarts()
+        {
+            ax = A.CenterX; af = A.Top + A.Height;
+            bx = B == null ? ax : B.CenterX; bf = B == null ? af : B.Top + B.Height;
         }
         public void Add(int ms, Pose p, Pose q, double x, double y, double liftA = 0, double liftB = 0)
         {
@@ -139,7 +143,7 @@ internal sealed partial class CatWindow
         }
         private void Release(CatWindow cat, bool completed)
         {
-            if (!completed && B != null)
+            if (!completed)
             {
                 // A cancelled leap should not leave either cat hanging in mid-air.
                 cat.Top = Clamp(Floor-cat.Height, Area.Top, Area.Bottom-cat.Height);
@@ -239,7 +243,7 @@ internal sealed partial class CatWindow
             m.Scale(flip*sx*scale, sy*scale);
             m.Rotate(tilt);
             m.Translate(0, Height/208 * (48*(scale-1) + 38*(1-sy)));
-            picture.RenderTransform = new MatrixTransform(m);
+            if (picture.RenderTransform.Value != m) picture.RenderTransform = new MatrixTransform(m);
         }
         FramesShown++;
     }

@@ -79,6 +79,8 @@ internal sealed partial class CatWindow
         {
             SetSize(scale);
             other.SetSize(2-scale);
+            // WPF rounds the window height to device pixels. Allow one DIP before scaling.
+            if(Math.Abs(other.runPoseTransform.Value.OffsetY-other.Height*39/208)>.2)return false;
             foreach (int dir in new[]{1,-1})
             {
                 for (int id=ClassicCount;id<SceneCount;id++)
@@ -111,6 +113,18 @@ internal sealed partial class CatWindow
     public bool CheckWorld(CatWindow other)
     {
         int windows = Application.Current.Windows.Count;
+        double baseline=Top;
+        Habit(8);
+        story.Draw(story.Total-375-260);
+        CancelScene();
+        if(Math.Abs(Top-baseline)>2)return false;
+        for(int i=0;i<100;i++)
+        {
+            int previous=lastHabit;
+            RandomHabit();
+            if(lastHabit==previous)return false;
+            CancelScene();
+        }
         foreach(var c in new[]{this,other})
         {
             for(int id=0;id<HabitNames.Length;id++)
@@ -139,8 +153,12 @@ internal sealed partial class CatWindow
                 if(active==null || active.B!=other)return false;
                 if(id==4)
                 {
-                    if(!active.Waiting)return false;
+                    if(!active.Waiting || active.First.ClickThrough)return false;
+                    active.Draw(active.Total);
+                    double ax=Left,bx=other.Left;
+
                     active.Throw(new Point(CenterX,Top+35),new Vector(dir*3000,-1900));
+                    if(Math.Abs(Left-ax)>2 || Math.Abs(other.Left-bx)>2 || !active.First.ClickThrough)return false;
                 }
                 int at=0;
                 foreach(var step in active.Steps)
@@ -148,7 +166,7 @@ internal sealed partial class CatWindow
                     active.Draw(at+step.Duration*2/3);
                     if(!Inside(bounds)||!other.Inside(bounds))return false;
                     foreach(var item in new[]{active.First,active.Second})
-                        if(item!=null && item.IsVisible && (item.Left<bounds.Left-2 || item.Top<bounds.Top-2 ||
+                        if(item!=null && item.IsVisible && (!item.ClickThrough || item.Left<bounds.Left-2 || item.Top<bounds.Top-2 ||
                           item.Left+item.Width>bounds.Right+2 || item.Top+item.Height>bounds.Bottom+2)) return false;
                     at+=step.Duration;
                 }
@@ -158,6 +176,10 @@ internal sealed partial class CatWindow
             }
         }
         SetSize(1);
-        return true;
+        World(4);
+        var pending=story;
+        if(!pending.Waiting)return false;
+        other.CancelScene();
+        return story==null && other.story==null && Application.Current.Windows.Count==windows;
     }
 }

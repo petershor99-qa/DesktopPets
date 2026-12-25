@@ -8,7 +8,7 @@ internal sealed partial class CatWindow
     {
         public Prop First, Second;
         public Action<int,int,double> Animate;
-        private bool wait, held, thrown;
+        private bool wait, held, settled;
         private Point origin, last, landing;
         private Vector velocity;
         private long sample;
@@ -56,8 +56,11 @@ internal sealed partial class CatWindow
                 if(!held) return;
                 Point p=Pointer();
                 long now=clock.ElapsedMilliseconds;
-                if(now>sample) velocity=(p-last)*(1000.0/(now-sample));
-                last=p;sample=now;
+                if(now>sample && p!=last)
+                {
+                    velocity=(p-last)*(1000.0/(now-sample));
+                    last=p;sample=now;
+                }
                 ball.Place(Area,p.X,p.Y,0,1);
             };
             ball.MouseLeftButtonUp+=delegate {
@@ -77,10 +80,13 @@ internal sealed partial class CatWindow
         }
         public void Throw(Point from,Vector speed)
         {
-            wait=false;thrown=true;
+            wait=false;
+            CaptureStarts();
+            First.PassThrough();
+            A.timer.Interval=TimeSpan.FromMilliseconds(25);
             origin=from;
             double vx=Clamp(speed.X,-1700,1700);
-            if(Math.Abs(vx)<55) vx=from.X<Area.Left+Area.Width/2 ? 540 : -540;
+            if(Math.Abs(vx)<55 && Math.Abs(speed.Y)<55) vx=from.X<Area.Left+Area.Width/2 ? 540 : -540;
             double floor=Clamp(Math.Max(Floor,from.Y+20),Area.Top+Math.Max(A.Height,B.Height),Area.Bottom);
             landing=new Point(Clamp(from.X+vx*.44,Area.Left+30,Area.Right-30),floor-25);
             int side=landing.X<Area.Left+Area.Width/2 ? 1 : -1;
@@ -102,12 +108,19 @@ internal sealed partial class CatWindow
             clock.Restart();
             Draw(0);
         }
-        public bool Waiting {get{return wait && !thrown;}}
+        public bool Waiting {get{return wait;}}
         private bool HoldBall(int ms)
         {
             if(!Waiting) return false;
             if(!held && ms>30000) {Finish(false);return true;}
-            return ms>800;
+            if(ms < Total) return false;
+            if(!settled)
+            {
+                Draw(Total);
+                settled=true;
+                A.timer.Interval=TimeSpan.FromMilliseconds(250);
+            }
+            return true;
         }
     }
 

@@ -35,10 +35,17 @@ internal sealed partial class CatWindow
             icon=new Image { Source=Art(kind), RenderTransformOrigin=new Point(.5,.5) };
             Content=icon;
             if(grab) Cursor=Cursors.Hand;
-            else SourceInitialized+=delegate {
-                IntPtr h=new WindowInteropHelper(this).Handle;
-                ExtendedStyle(h,-20,ExtendedStyle(h,-20)|0x20|0x08000000);
-            };
+            else SourceInitialized+=delegate { PassThrough(); };
+        }
+        public void PassThrough()
+        {
+            IntPtr h=new WindowInteropHelper(this).Handle;
+            ExtendedStyle(h,-20,ExtendedStyle(h,-20)|0x20|0x08000000);
+            Cursor=Cursors.Arrow;
+        }
+        public bool ClickThrough
+        {
+            get {return (ExtendedStyle(new WindowInteropHelper(this).Handle,-20)&0x20)!=0;}
         }
         public void Place(Rect area,double x,double y,double spin,double width)
         {
@@ -46,15 +53,17 @@ internal sealed partial class CatWindow
             Top=Clamp(y-Height/2,area.Top,area.Bottom-Height);
             var m=Matrix.Identity;
             m.Scale(width,1); m.Rotate(spin);
-            icon.RenderTransform=new MatrixTransform(m);
+            if(icon.RenderTransform.Value!=m) icon.RenderTransform=new MatrixTransform(m);
             if(!IsVisible) Show();
         }
         private static Brush Paint(string hex)
         {
             return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));
         }
+        private static readonly DrawingImage[] artwork=new DrawingImage[Enum.GetValues(typeof(Toy)).Length];
         private static DrawingImage Art(Toy k)
         {
+            if(artwork[(int)k]!=null) return artwork[(int)k];
             var group=new DrawingGroup();
             var ink=new Pen(Paint("482F34"),2.6);
             using(var g=group.Open())
@@ -117,7 +126,10 @@ internal sealed partial class CatWindow
                 }
             }
             group.Freeze();
-            return new DrawingImage(group);
+            var result=new DrawingImage(group);
+            result.Freeze();
+            artwork[(int)k]=result;
+            return result;
         }
     }
 }

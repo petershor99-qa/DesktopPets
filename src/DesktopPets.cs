@@ -13,7 +13,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.2.0-rc.1")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.2.0-rc.2")]
 [assembly: System.Reflection.AssemblyTitle("Desktop Pets")]
 
 internal static class DesktopPets
@@ -115,7 +115,7 @@ internal sealed partial class CatWindow : Window
     private int restsUntilGaze;
     private int gazeSpacingIndex;
     private readonly Image picture;
-    private readonly Transform runPoseTransform;
+    private Transform runPoseTransform;
     private readonly DispatcherTimer timer = new DispatcherTimer();
     private readonly Random random = new Random(Guid.NewGuid().GetHashCode());
     private readonly Stopwatch runClock = new Stopwatch();
@@ -141,14 +141,7 @@ internal sealed partial class CatWindow : Window
             positionFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "DesktopPets", Path.GetFileNameWithoutExtension(resource) + ".position");
         }
-        if (resource == "shishonka.png")
-        {
-            var transform = new TransformGroup();
-            transform.Children.Add(new ScaleTransform(1.27, 1.27));
-            transform.Children.Add(new TranslateTransform(0, PetHeight * 39 / 208));
-            transform.Freeze();
-            runPoseTransform = transform;
-        }
+        UpdateRunScale(1);
         Width = runPoseTransform == null ? PetWidth * 1.12 : PetWidth * 1.27;
         Height = PetHeight;
         Left = left;
@@ -202,7 +195,7 @@ internal sealed partial class CatWindow : Window
         {
             if (!dragStart.HasValue) return;
             bool dragged = isDragging;
-            if (dragged) { SavePosition(positionFile); Land(); }
+            if (dragged) { Land(); SavePosition(positionFile); }
             EndDrag();
             if (!dragged) ReactToClick();
         };
@@ -274,9 +267,22 @@ internal sealed partial class CatWindow : Window
         menu.Items.Add(item);
     }
 
+    private void UpdateRunScale(double factor)
+    {
+        if (!isMouse)
+        {
+            var transform = new TransformGroup();
+            transform.Children.Add(new ScaleTransform(1.27, 1.27));
+            transform.Children.Add(new TranslateTransform(0, PetHeight * factor * 39 / 208));
+            transform.Freeze();
+            runPoseTransform = transform;
+        }
+    }
+
     private void SetSize(double factor)
     {
         CancelScene();
+        UpdateRunScale(factor);
         double oldWidth = Width;
         double oldHeight = Height;
         Width = PetWidth * factor * (runPoseTransform == null ? 1.12 : 1.27);
@@ -285,6 +291,7 @@ internal sealed partial class CatWindow : Window
         Left += (oldWidth - Width) / 2;
         Top += oldHeight - Height;
         KeepInside();
+        if (IsRunning) ShowFrame();
     }
 
     private void PlayTogether(int scene)

@@ -120,7 +120,7 @@ internal sealed partial class CatWindow
         if (now >= costumeDue)
         {
             if (!isMouse && random.Next(3)==0) Patrol();
-            else if (CanMeet(cat) && !isMouse && random.Next(4)==0) { ScheduleOutfit(); StartPair(22); }
+            else if (CanMeet(cat) && !isMouse && !cat.recent.Contains(22) && random.Next(4)==0) { ScheduleOutfit(); StartPair(22); }
             else DressUp();
             return;
         }
