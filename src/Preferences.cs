@@ -126,15 +126,21 @@ internal sealed partial class CatWindow
     }
     private void ChangeMode(int value)
     {
+        // The temporary pause is an in-memory override, not a saved desktop mode.
         quietUntil=value==4?DateTime.UtcNow.AddMinutes(30):DateTime.MinValue;
-        Store("mode",value==4?0:value);
+        if(value!=4)Store("mode",value);
         if(value==1){ CancelScene();OtherCat.CancelScene();Rest();OtherCat.Rest(); }
         RefreshMode();
     }
     private void RefreshMode()
     {
+        RefreshMode(DateTime.UtcNow);
+    }
+    private void RefreshMode(DateTime now)
+    {
+        if(quietUntil<=now)quietUntil=DateTime.MinValue;
         bool hide=Mode==3;
-        bool stop=Mode>=2 || quietUntil>DateTime.UtcNow ||
+        bool stop=Mode>=2 || quietUntil>now ||
             (real && prefs.Get("fullscreen",1,1)!=0 && FullScreen());
         if(paused==stop && hidden==hide)return;
         foreach(var c in new[]{this,OtherCat})

@@ -38,8 +38,19 @@ internal sealed partial class CatWindow
         view.Children.Add(Card(p));
         p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("Режим рабочего стола",16,true));
-        p.Children.Add(SelectFrom(new[]{"Обычный","Тихий","Пауза","Скрыть","30 мин"},
-            quietUntil>DateTime.UtcNow?4:Mode,ChangeMode));
+        var pause=LabelFor("",12);
+        Action updatePause=delegate {
+            pause.Text=quietUntil>DateTime.UtcNow
+                ? "Временная пауза до "+quietUntil.ToLocalTime().ToString("HH:mm")+"."
+                : "Через 30 минут вернётся выбранный режим.";
+        };
+        p.Children.Add(SelectFrom(new[]{"Обычный","Тихий","Пауза","Скрыть"},
+            Mode,v=>{ChangeMode(v);updatePause();}));
+        p.Children.Add(ButtonFor("Не беспокоить · 30 минут",delegate {ChangeMode(4);updatePause();}));
+        p.Children.Add(pause);
+        EventHandler updatePauseOnTick=delegate {updatePause();};
+        p.Loaded+=delegate {updatePause();presence.Tick+=updatePauseOnTick;};
+        p.Unloaded+=delegate {presence.Tick-=updatePauseOnTick;};
         p.Children.Add(ButtonFor("Вернуть кошек на главный экран",delegate {ResetPlaces();OpenSettings();}));
         p.Children.Add(LabelFor("Тихий режим убирает беготню. Пауза останавливает движение. Вернуть кошек можно через трей.",12));
         view.Children.Add(Card(p));return view;
