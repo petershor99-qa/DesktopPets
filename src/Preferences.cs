@@ -60,6 +60,8 @@ internal sealed partial class CatWindow
     private double MeetingDelay { get {return Meetings==1?2.5:Meetings==3?.5:1;} }
     private int Meetings {get{return prefs.Get("frequency",2,3);}}
     private int Mode {get{return prefs.Get("mode",0,3);}}
+    // Keep existing settings compatible: 0 = off, 1 = pause (default), 2 = hide.
+    private int FullscreenMode {get{return prefs.Get("fullscreen",1,2);}}
     private bool paused,hidden,preview;
     private static Forms.NotifyIcon tray;
     private static Window panel;
@@ -138,14 +140,28 @@ internal sealed partial class CatWindow
     }
     private void RefreshMode(DateTime now)
     {
+        RefreshMode(now,real && FullscreenMode!=0 && FullScreen());
+    }
+    private void RefreshMode(DateTime now,bool fullScreen)
+    {
         if(quietUntil<=now)quietUntil=DateTime.MinValue;
-        bool hide=Mode==3;
-        bool stop=Mode>=2 || quietUntil>now ||
-            (real && prefs.Get("fullscreen",1,1)!=0 && FullScreen());
+        bool suppress=fullScreen && FullscreenMode!=0;
+        bool hide=Mode==3 || (suppress && FullscreenMode==2);
+        bool stop=Mode>=2 || quietUntil>now || suppress;
         if(paused==stop && hidden==hide)return;
-        foreach(var c in new[]{this,OtherCat})
+        var cats=new[]{this,OtherCat};
+        // Set both pause flags before cancelling shared scenes: Finish() can restart a timer.
+        foreach(var c in cats)
         {
             c.paused=stop;c.hidden=hide;c.away=false;
+        }
+        foreach(var c in cats)
+        {
+            if(hide && c.dragStart.HasValue)
+            {
+                if(c.isDragging)c.Land();
+                c.EndDrag();
+            }
             c.CancelScene();c.Rest();
             if(stop)c.timer.Stop();else c.timer.Start();
             if(hide)c.Hide();else if(!c.IsVisible)c.Show();

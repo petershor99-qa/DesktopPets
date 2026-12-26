@@ -30,7 +30,11 @@ internal sealed partial class CatWindow
         var p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("Совместные игры",16,true));
         p.Children.Add(SelectFrom(new[]{"Только вручную","Редко","Обычно","Часто"},Meetings,v=>Store("frequency",v)));
-        p.Children.Add(Toggle("Тишина в полноэкранных приложениях",prefs.Get("fullscreen",1,1)>0,v=>Store("fullscreen",v?1:0)));
+        p.Children.Add(LabelFor("В полноэкранных приложениях",14,true));
+        p.Children.Add(SelectFrom(new[]{"Без изменений","Пауза","Скрыть"},FullscreenMode,v=>{
+            Store("fullscreen",v);RefreshMode();
+        }));
+        p.Children.Add(LabelFor("После выхода из полноэкранного режима кошки вернутся к выбранному режиму.",12));
         var startup=Toggle("Запускать при входе в Windows",Startup(null),v=>{});
         startup.Click+=delegate {startup.IsChecked=Startup(startup.IsChecked==true);};
         p.Children.Add(startup);
@@ -39,13 +43,17 @@ internal sealed partial class CatWindow
         p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("Режим рабочего стола",16,true));
         var pause=LabelFor("",12);
-        Action updatePause=delegate {
+        Action updatePause=null;
+        Action<int> markMode;
+        p.Children.Add(SelectFrom(new[]{"Обычный","Тихий","Пауза","Скрыть"},
+            Mode,v=>{ChangeMode(v);updatePause();},out markMode));
+        int shownMode=Mode;
+        updatePause=delegate {
+            if(shownMode!=Mode){shownMode=Mode;markMode(shownMode);}
             pause.Text=quietUntil>DateTime.UtcNow
                 ? "Временная пауза до "+quietUntil.ToLocalTime().ToString("HH:mm")+"."
                 : "Через 30 минут вернётся выбранный режим.";
         };
-        p.Children.Add(SelectFrom(new[]{"Обычный","Тихий","Пауза","Скрыть"},
-            Mode,v=>{ChangeMode(v);updatePause();}));
         p.Children.Add(ButtonFor("Не беспокоить · 30 минут",delegate {ChangeMode(4);updatePause();}));
         p.Children.Add(pause);
         EventHandler updatePauseOnTick=delegate {updatePause();};
