@@ -60,6 +60,8 @@ internal sealed partial class CatWindow
     private double MeetingDelay { get {return Meetings==1?2.5:Meetings==3?.5:1;} }
     private int Meetings {get{return prefs.Get("frequency",2,3);}}
     private int Mode {get{return prefs.Get("mode",0,3);}}
+    // Keep existing settings compatible: 0 = off, 1 = pause (default), 2 = hide.
+    private int FullscreenMode {get{return prefs.Get("fullscreen",1,2);}}
     private bool paused,hidden,preview;
     private static Forms.NotifyIcon tray;
     private static Window panel;
@@ -101,7 +103,7 @@ internal sealed partial class CatWindow
             Text="DesktopPets · Мышонька и Шышонька",Visible=true};
         var menu=new Forms.ContextMenuStrip();
         menu.Items.Add("Галерея и настройки",null,delegate {OpenPanel();});
-        menu.Items.Add("Показать и возобновить",null,delegate {ChangeMode(0);});
+        menu.Items.Add("Показать и возобновить",null,delegate {Resume();});
         menu.Items.Add("Спокойный режим",null,delegate {ChangeMode(1);});
         menu.Items.Add("Не беспокоить · 30 минут",null,delegate {ChangeMode(4);});
         menu.Items.Add("Спрятать обеих",null,delegate {ChangeMode(3);});
@@ -114,7 +116,7 @@ internal sealed partial class CatWindow
     }
     private void ResetPlaces()
     {
-        ChangeMode(0);
+        Resume();
         Rect area=SystemParameters.WorkArea;
         foreach(var c in new[]{this,OtherCat})
         {
@@ -126,20 +128,42 @@ internal sealed partial class CatWindow
     }
     private void ChangeMode(int value)
     {
+        // The temporary pause is an in-memory override, not a saved desktop mode.
         quietUntil=value==4?DateTime.UtcNow.AddMinutes(30):DateTime.MinValue;
-        Store("mode",value==4?0:value);
+        if(value!=4)Store("mode",value);
         if(value==1){ CancelScene();OtherCat.CancelScene();Rest();OtherCat.Rest(); }
         RefreshMode();
     }
+    private void Resume()
+    {
+        // Ending a pause keeps a saved Quiet mode. Everything else resumes to Normal.
+        ChangeMode(paused && Mode==1?1:0);
+    }
     private void RefreshMode()
     {
-        bool hide=Mode==3;
-        bool stop=Mode>=2 || quietUntil>DateTime.UtcNow ||
-            (real && prefs.Get("fullscreen",1,1)!=0 && FullScreen());
+        RefreshMode(DateTime.UtcNow);
+    }
+    private void RefreshMode(DateTime now)
+    {
+        bool focused=real && FullScreen();
+        RefreshMode(now,FullscreenMode==2?Covered():focused);
+    }
+    private void RefreshMode(DateTime now,bool fullScreen)
+    {
+        if(quietUntil<=now)quietUntil=DateTime.MinValue;
+        bool suppress=fullScreen && FullscreenMode!=0;
+        bool hide=Mode==3 || (suppress && FullscreenMode==2);
+        bool stop=Mode>=2 || quietUntil>now || suppress;
         if(paused==stop && hidden==hide)return;
-        foreach(var c in new[]{this,OtherCat})
+        var cats=new[]{this,OtherCat};
+        // Set both pause flags before cancelling shared scenes: Finish() can restart a timer.
+        foreach(var c in cats)
         {
             c.paused=stop;c.hidden=hide;c.away=false;
+        }
+        foreach(var c in cats)
+        {
+            if(hide)c.EndDrag();
             c.CancelScene();c.Rest();
             if(stop)c.timer.Stop();else c.timer.Start();
             if(hide)c.Hide();else if(!c.IsVisible)c.Show();
@@ -151,13 +175,40 @@ internal sealed partial class CatWindow
     [DllImport("user32.dll")]private static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")]private static extern bool GetWindowRect(IntPtr h,out Bounds rect);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetClassName(IntPtr h,System.Text.StringBuilder text,int n);
+    [DllImport("user32.dll")]private static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out int value,int size);
+    // The last fullscreen window focused on each monitor. It still covers that monitor
+    // while the user works on another one, until a different window there takes focus.
+    private static readonly Dictionary<string,IntPtr> covers=new Dictionary<string,IntPtr>();
+    private static string ScreenOf(IntPtr h){return Forms.Screen.FromHandle(h).DeviceName;}
     private static bool FullScreen()
     {
-        var h=GetForegroundWindow();Bounds r;
-        if(h==IntPtr.Zero || h==GetShellWindow() || !GetWindowRect(h,out r))return false;
+        var h=GetForegroundWindow();
+        if(h==IntPtr.Zero || h==GetShellWindow())return false;
         var name=new System.Text.StringBuilder(80);
         GetClassName(h,name,80);
+        // The desktop spans every monitor, so focusing it says nothing about one of them.
         if(name.ToString()=="WorkerW" || name.ToString()=="Progman")return false;
+        bool full=FillsScreen(h);
+        if(full)covers[ScreenOf(h)]=h;else covers.Remove(ScreenOf(h));
+        return full;
+    }
+    private bool Covered()
+    {
+        foreach(var c in new[]{this,OtherCat})
+        {
+            string screen=ScreenOf(new System.Windows.Interop.WindowInteropHelper(c).Handle);
+            IntPtr h;
+            if(covers.TryGetValue(screen,out h) && FillsScreen(h) && ScreenOf(h)==screen)return true;
+        }
+        return false;
+    }
+    private static bool FillsScreen(IntPtr h)
+    {
+        Bounds r;int cloaked;
+        if(!IsWindowVisible(h) || !GetWindowRect(h,out r))return false;
+        // DWMWA_CLOAKED: the window is on another virtual desktop.
+        if(DwmGetWindowAttribute(h,14,out cloaked,4)==0 && cloaked!=0)return false;
         var screen=Forms.Screen.FromHandle(h).Bounds;
         return Math.Abs(screen.Left-r.L)<=1 && Math.Abs(screen.Top-r.T)<=1 &&
             Math.Abs(screen.Right-r.R)<=1 && Math.Abs(screen.Bottom-r.B)<=1;
