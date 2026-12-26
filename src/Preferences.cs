@@ -103,7 +103,7 @@ internal sealed partial class CatWindow
             Text="DesktopPets · Мышонька и Шышонька",Visible=true};
         var menu=new Forms.ContextMenuStrip();
         menu.Items.Add("Галерея и настройки",null,delegate {OpenPanel();});
-        menu.Items.Add("Показать и возобновить",null,delegate {ChangeMode(0);});
+        menu.Items.Add("Показать и возобновить",null,delegate {Resume();});
         menu.Items.Add("Спокойный режим",null,delegate {ChangeMode(1);});
         menu.Items.Add("Не беспокоить · 30 минут",null,delegate {ChangeMode(4);});
         menu.Items.Add("Спрятать обеих",null,delegate {ChangeMode(3);});
@@ -116,7 +116,7 @@ internal sealed partial class CatWindow
     }
     private void ResetPlaces()
     {
-        ChangeMode(0);
+        Resume();
         Rect area=SystemParameters.WorkArea;
         foreach(var c in new[]{this,OtherCat})
         {
@@ -134,13 +134,19 @@ internal sealed partial class CatWindow
         if(value==1){ CancelScene();OtherCat.CancelScene();Rest();OtherCat.Rest(); }
         RefreshMode();
     }
+    private void Resume()
+    {
+        // Ending a pause keeps a saved Quiet mode. Everything else resumes to Normal.
+        ChangeMode(paused && Mode==1?1:0);
+    }
     private void RefreshMode()
     {
         RefreshMode(DateTime.UtcNow);
     }
     private void RefreshMode(DateTime now)
     {
-        RefreshMode(now,real && FullscreenMode!=0 && FullScreen());
+        bool focused=real && FullScreen();
+        RefreshMode(now,FullscreenMode==2?Covered():focused);
     }
     private void RefreshMode(DateTime now,bool fullScreen)
     {
@@ -157,11 +163,7 @@ internal sealed partial class CatWindow
         }
         foreach(var c in cats)
         {
-            if(hide && c.dragStart.HasValue)
-            {
-                if(c.isDragging)c.Land();
-                c.EndDrag();
-            }
+            if(hide)c.EndDrag();
             c.CancelScene();c.Rest();
             if(stop)c.timer.Stop();else c.timer.Start();
             if(hide)c.Hide();else if(!c.IsVisible)c.Show();
@@ -173,13 +175,40 @@ internal sealed partial class CatWindow
     [DllImport("user32.dll")]private static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")]private static extern bool GetWindowRect(IntPtr h,out Bounds rect);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetClassName(IntPtr h,System.Text.StringBuilder text,int n);
+    [DllImport("user32.dll")]private static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out int value,int size);
+    // The last fullscreen window focused on each monitor. It still covers that monitor
+    // while the user works on another one, until a different window there takes focus.
+    private static readonly Dictionary<string,IntPtr> covers=new Dictionary<string,IntPtr>();
+    private static string ScreenOf(IntPtr h){return Forms.Screen.FromHandle(h).DeviceName;}
     private static bool FullScreen()
     {
-        var h=GetForegroundWindow();Bounds r;
-        if(h==IntPtr.Zero || h==GetShellWindow() || !GetWindowRect(h,out r))return false;
+        var h=GetForegroundWindow();
+        if(h==IntPtr.Zero || h==GetShellWindow())return false;
         var name=new System.Text.StringBuilder(80);
         GetClassName(h,name,80);
+        // The desktop spans every monitor, so focusing it says nothing about one of them.
         if(name.ToString()=="WorkerW" || name.ToString()=="Progman")return false;
+        bool full=FillsScreen(h);
+        if(full)covers[ScreenOf(h)]=h;else covers.Remove(ScreenOf(h));
+        return full;
+    }
+    private bool Covered()
+    {
+        foreach(var c in new[]{this,OtherCat})
+        {
+            string screen=ScreenOf(new System.Windows.Interop.WindowInteropHelper(c).Handle);
+            IntPtr h;
+            if(covers.TryGetValue(screen,out h) && FillsScreen(h) && ScreenOf(h)==screen)return true;
+        }
+        return false;
+    }
+    private static bool FillsScreen(IntPtr h)
+    {
+        Bounds r;int cloaked;
+        if(!IsWindowVisible(h) || !GetWindowRect(h,out r))return false;
+        // DWMWA_CLOAKED: the window is on another virtual desktop.
+        if(DwmGetWindowAttribute(h,14,out cloaked,4)==0 && cloaked!=0)return false;
         var screen=Forms.Screen.FromHandle(h).Bounds;
         return Math.Abs(screen.Left-r.L)<=1 && Math.Abs(screen.Top-r.T)<=1 &&
             Math.Abs(screen.Right-r.R)<=1 && Math.Abs(screen.Bottom-r.B)<=1;

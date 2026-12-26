@@ -194,7 +194,7 @@ internal sealed partial class CatWindow
         picker.Children.Add(SelectFrom(new[]{"Мышонька","Шышонька"},0,i=>{chosen=i==0?MouseCat:this;show();}));
         actions.Children.Add(ButtonFor("▶   На рабочем столе",delegate {
             if(current==null)return;
-            if(paused)ChangeMode(0);w.Close();chosen.Perform(current.Id);
+            if(paused)Resume();w.Close();chosen.Perform(current.Id);
         },true));
         actions.Children.Add(ButtonFor("↻   Повторить",show));
         right.Children.Add(LabelFor("Частота появления",14,true));

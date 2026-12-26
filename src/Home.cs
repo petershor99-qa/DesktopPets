@@ -37,7 +37,7 @@ internal sealed partial class CatWindow
         for(int i=0;i<HomeNames.Length;i++)
         {
             int id=600+i;
-            AddMenuAction(group,HomeNames[i],delegate {if(paused)Leader.ChangeMode(0);HomeScene(id);});
+            AddMenuAction(group,HomeNames[i],delegate {if(paused)Leader.Resume();HomeScene(id);});
         }
         menu.Items.Add(group);
     }

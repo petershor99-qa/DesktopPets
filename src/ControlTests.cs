@@ -21,6 +21,17 @@ internal sealed partial class CatWindow
             if(timer.IsEnabled!=(mode<2) || leader.timer.IsEnabled!=(mode<2))return false;
             if(IsVisible!=(mode!=3) || leader.IsVisible!=(mode!=3))return false;
         }
+        for(int mode=0;mode<=3;mode++)
+        {
+            // Resuming from a temporary pause keeps Quiet; a saved pause or hide becomes Normal.
+            int expected=mode==1?1:0;
+            leader.ChangeMode(mode);leader.ChangeMode(4);leader.Resume();
+            if(leader.quietUntil!=DateTime.MinValue || !ModeMatches(leader,false,false))return false;
+            if(leader.Mode!=expected || new Options(file).Get("mode",-1,3)!=expected)return false;
+        }
+        // With nothing paused, the tray's resume action still leaves Quiet for Normal.
+        leader.ChangeMode(1);leader.Resume();
+        if(leader.Mode!=0)return false;
         leader.ChangeMode(1);leader.ChangeMode(4);
         var previous=DateTime.UtcNow.AddMinutes(5);
         leader.quietUntil=previous;
