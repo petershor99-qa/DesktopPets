@@ -125,6 +125,13 @@ internal sealed partial class CatWindow
         var stage=new Stage();
         try
         {
+            File.WriteAllText(file,"mode=3\n"+new string('a',65536));
+            if(new Options(file).Get("mode",0,3)!=0)return false;
+            File.WriteAllText(file,"invalid\nmode=abc\nfrequency=2\n");
+            if(new Options(file).Get("frequency")!=2)return false;
+            File.WriteAllText(file,new string('x',257));
+            if(ReadLocalText(file,256)!="")return false;
+            File.Delete(file);
             var test=new Options(file);test.Put("frequency",3);test.Put("play.12",0);
             if(!test.Save() || new Options(file).Get("frequency")!=3)return false;
             var ids=new HashSet<int>();

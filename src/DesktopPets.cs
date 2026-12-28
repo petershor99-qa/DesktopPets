@@ -12,8 +12,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("2.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.0")]
+[assembly: System.Reflection.AssemblyVersion("2.2.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.1")]
 [assembly: System.Reflection.AssemblyTitle("Desktop Pets")]
 
 internal static class DesktopPets
@@ -847,7 +847,7 @@ internal sealed partial class CatWindow : Window
     {
         try
         {
-            string[] parts = File.ReadAllText(positionFile).Split(',');
+            string[] parts = ReadLocalText(positionFile,256).Split(',');
             int x, y;
             if (parts.Length != 2 ||
                 !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out x) ||

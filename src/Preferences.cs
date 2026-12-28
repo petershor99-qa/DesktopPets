@@ -8,6 +8,21 @@ using Forms = System.Windows.Forms;
 
 internal sealed partial class CatWindow
 {
+    // Read a bounded snapshot even if another process grows the file during startup.
+    private static string ReadLocalText(string path,int limit)
+    {
+        using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))
+        {
+            if(file.Length>limit)return "";
+            using(var reader=new StreamReader(file))
+            {
+                var buffer=new char[limit+1];
+                int count=reader.ReadBlock(buffer,0,buffer.Length);
+                return count>limit?"":new string(buffer,0,count);
+            }
+        }
+    }
+
     private sealed class Options
     {
         private readonly Dictionary<string,int> values=new Dictionary<string,int>();
@@ -19,8 +34,10 @@ internal sealed partial class CatWindow
             if(path==null || !File.Exists(path))return;
             try
             {
-                foreach(string line in File.ReadAllLines(path))
+                using(var input=new StringReader(ReadLocalText(path,65536)))
+                while(input.Peek()>=0)
                 {
+                    string line=input.ReadLine();
                     var pair=line.Split('=');
                     int n;
                     if(pair.Length==2 && int.TryParse(pair[1],out n))values[pair[0]]=n;

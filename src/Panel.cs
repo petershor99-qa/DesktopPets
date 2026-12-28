@@ -92,7 +92,7 @@ internal sealed partial class CatWindow
     private Window CreatePanel()
     {
         double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-18)/910,(SystemParameters.WorkArea.Height-45)/840));
-        var w=new Window{Title="DesktopPets   /   2.2",Width=910*scale+16,
+        var w=new Window{Title="DesktopPets   /   "+typeof(CatWindow).Assembly.GetName().Version.ToString(3),Width=910*scale+16,
             Height=840*scale+39,MinWidth=390,MinHeight=350,
             WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=ColorOf("F6F5FB"),
             FontFamily=new FontFamily("Segoe UI"),FontSize=14};
