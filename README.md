@@ -1,4 +1,7 @@
-# DesktopPets 2.2 · Пауза и полноэкранный режим
+# DesktopPets · Шышонька и Мышонька
+
+[![Windows CI](https://github.com/petershor99-qa/DesktopPets/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/petershor99-qa/DesktopPets/actions/workflows/ci.yml)
+[![Версия](https://img.shields.io/github/v/release/petershor99-qa/DesktopPets)](https://github.com/petershor99-qa/DesktopPets/releases/latest)
 
 Я сделал DesktopPets для себя, чтобы украсить рабочий стол. Идею подсказали анимированные помощники из старого Microsoft Office.
 
@@ -6,7 +9,9 @@
 
 **[Скачать для Windows](https://github.com/petershor99-qa/DesktopPets/releases/latest/download/DesktopPets.exe)** · [Демо](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.1.0/DesktopPets-home.gif) · [Все версии](https://github.com/petershor99-qa/DesktopPets/releases)
 
-## Что нового в 2.2.0
+Актуальная стабильная версия доступна по кнопке скачивания. Ветка main может содержать изменения следующего выпуска. [История версий](CHANGELOG.md) · [Как предложить изменения](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Как выпустить версию](docs/RELEASE.md)
+
+## Версия 2.2.0 · Пауза и полноэкранный режим
 
 - «Не беспокоить · 30 минут» запоминает выбранный режим. В настройках видно, когда закончится пауза. Повторное нажатие запускает отсчёт заново.
 - В разделе «В полноэкранных приложениях» выбери «Без изменений», «Пауза» или «Скрыть». По умолчанию включена пауза. В режиме «Скрыть» обе кошки исчезают, если полноэкранное приложение занимает монитор хотя бы одной из них.
@@ -63,7 +68,9 @@
 
 ## Файлы
 
-- `src` содержит исходник приложения.
+- `src` содержит код приложения и встроенные проверки.
+- `.github/workflows` содержит автоматические проверки Windows и CodeQL, а также выпуск по команде владельца.
+- `scripts` содержит сценарии обновления версии и публикации.
 - `assets` содержит финальные спрайты обеих кошек, дополнительные анимации и исправленный взмах Мышоньки.
 - `build` содержит локальный результат сборки и исключён из Git.
 

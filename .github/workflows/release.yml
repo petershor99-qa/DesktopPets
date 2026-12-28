@@ -1,0 +1,42 @@
+name: Release DesktopPets
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия EXE без v, например 2.2.1'
+        required: true
+        type: string
+      publish:
+        description: 'Опубликовать после проверки'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency: desktop-pets-release
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch tested artifact from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release.ps1 -Stage Download
+      - name: Verify version, checksum and standalone EXE
+        run: ./scripts/release.ps1 -Stage Verify
+      - name: Publish new version and verify public downloads
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release.ps1 -Stage Publish
