@@ -64,6 +64,11 @@ internal sealed partial class CatWindow
     }
     private static Border SelectFrom(string[] choices,int initial,Action<int> change)
     {
+        Action<int> refresh;
+        return SelectFrom(choices,initial,change,out refresh);
+    }
+    private static Border SelectFrom(string[] choices,int initial,Action<int> change,out Action<int> refresh)
+    {
         var buttons=new UniformGrid{Rows=1};
         Action<int> select=i=>{
             for(int j=0;j<buttons.Children.Count;j++)
@@ -80,6 +85,7 @@ internal sealed partial class CatWindow
             buttons.Children.Add(button);
         }
         select(initial);
+        refresh=select;
         return new Border{Child=buttons,CornerRadius=new CornerRadius(12),Padding=new Thickness(4),
             Background=ColorOf("F0EFF6"),Margin=new Thickness(0,0,0,7)};
     }

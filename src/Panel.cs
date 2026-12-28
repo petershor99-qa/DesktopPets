@@ -30,7 +30,11 @@ internal sealed partial class CatWindow
         var p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("Совместные игры",16,true));
         p.Children.Add(SelectFrom(new[]{"Только вручную","Редко","Обычно","Часто"},Meetings,v=>Store("frequency",v)));
-        p.Children.Add(Toggle("Тишина в полноэкранных приложениях",prefs.Get("fullscreen",1,1)>0,v=>Store("fullscreen",v?1:0)));
+        p.Children.Add(LabelFor("В полноэкранных приложениях",14,true));
+        p.Children.Add(SelectFrom(new[]{"Без изменений","Пауза","Скрыть"},FullscreenMode,v=>{
+            Store("fullscreen",v);RefreshMode();
+        }));
+        p.Children.Add(LabelFor("После выхода из полноэкранного режима кошки вернутся к выбранному режиму.",12));
         var startup=Toggle("Запускать при входе в Windows",Startup(null),v=>{});
         startup.Click+=delegate {startup.IsChecked=Startup(startup.IsChecked==true);};
         p.Children.Add(startup);
@@ -38,8 +42,23 @@ internal sealed partial class CatWindow
         view.Children.Add(Card(p));
         p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("Режим рабочего стола",16,true));
-        p.Children.Add(SelectFrom(new[]{"Обычный","Тихий","Пауза","Скрыть","30 мин"},
-            quietUntil>DateTime.UtcNow?4:Mode,ChangeMode));
+        var pause=LabelFor("",12);
+        Action updatePause=null;
+        Action<int> markMode;
+        p.Children.Add(SelectFrom(new[]{"Обычный","Тихий","Пауза","Скрыть"},
+            Mode,v=>{ChangeMode(v);updatePause();},out markMode));
+        int shownMode=Mode;
+        updatePause=delegate {
+            if(shownMode!=Mode){shownMode=Mode;markMode(shownMode);}
+            pause.Text=quietUntil>DateTime.UtcNow
+                ? "Временная пауза до "+quietUntil.ToLocalTime().ToString("HH:mm")+"."
+                : "Через 30 минут вернётся выбранный режим.";
+        };
+        p.Children.Add(ButtonFor("Не беспокоить · 30 минут",delegate {ChangeMode(4);updatePause();}));
+        p.Children.Add(pause);
+        EventHandler updatePauseOnTick=delegate {updatePause();};
+        p.Loaded+=delegate {updatePause();presence.Tick+=updatePauseOnTick;};
+        p.Unloaded+=delegate {presence.Tick-=updatePauseOnTick;};
         p.Children.Add(ButtonFor("Вернуть кошек на главный экран",delegate {ResetPlaces();OpenSettings();}));
         p.Children.Add(LabelFor("Тихий режим убирает беготню. Пауза останавливает движение. Вернуть кошек можно через трей.",12));
         view.Children.Add(Card(p));return view;
@@ -175,7 +194,7 @@ internal sealed partial class CatWindow
         picker.Children.Add(SelectFrom(new[]{"Мышонька","Шышонька"},0,i=>{chosen=i==0?MouseCat:this;show();}));
         actions.Children.Add(ButtonFor("▶   На рабочем столе",delegate {
             if(current==null)return;
-            if(paused)ChangeMode(0);w.Close();chosen.Perform(current.Id);
+            if(paused)Resume();w.Close();chosen.Perform(current.Id);
         },true));
         actions.Children.Add(ButtonFor("↻   Повторить",show));
         right.Children.Add(LabelFor("Частота появления",14,true));

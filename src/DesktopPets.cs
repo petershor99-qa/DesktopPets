@@ -201,15 +201,10 @@ internal sealed partial class CatWindow : Window
         {
             if (!dragStart.HasValue) return;
             bool dragged = isDragging;
-            if (dragged) { Land(); SavePosition(positionFile); }
             EndDrag();
             if (!dragged && !paused) ReactToClick();
         };
-        picture.LostMouseCapture += delegate
-        {
-            if (dragStart.HasValue && isDragging) Land();
-            dragStart = null;
-        };
+        picture.LostMouseCapture += delegate { EndDrag(); };
 
         var menu = new ContextMenu();
         var settings = new MenuItem {Header="Галерея и настройки…"};
@@ -217,7 +212,7 @@ internal sealed partial class CatWindow : Window
         menu.Items.Add(settings);
         AddHomeMenu(menu);
         var resume=new MenuItem{Header="Возобновить"};
-        resume.Click+=delegate {Leader.ChangeMode(0);};
+        resume.Click+=delegate {Leader.Resume();};
         menu.Items.Add(resume);
         menu.Items.Add(new Separator());
         var play = new MenuItem { Header = "Случайная анимация" };
@@ -328,6 +323,7 @@ internal sealed partial class CatWindow : Window
 
     private void EndDrag()
     {
+        if (dragStart.HasValue && isDragging) { Land(); SavePosition(positionFile); }
         dragStart = null;
         if (picture.IsMouseCaptured) picture.ReleaseMouseCapture();
     }
