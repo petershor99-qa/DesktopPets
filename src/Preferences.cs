@@ -76,7 +76,7 @@ internal sealed partial class CatWindow
     private int Activity {get{return prefs.Get(Key("activity"),1,2);}}
     private double MeetingDelay { get {return Meetings==1?2.5:Meetings==3?.5:1;} }
     private int Meetings {get{return prefs.Get("frequency",2,3);}}
-    private int Mode {get{return prefs.Get("mode",0,3);}}
+    private int Mode {get{return prefs.Get("mode",real?1:0,3);}}
     // Keep existing settings compatible: 0 = off, 1 = pause (default), 2 = hide.
     private int FullscreenMode {get{return prefs.Get("fullscreen",1,2);}}
     private bool paused,hidden,preview;

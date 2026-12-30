@@ -12,8 +12,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("2.2.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.1")]
+[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.3.0")]
 [assembly: System.Reflection.AssemblyTitle("Desktop Pets")]
 
 internal static class DesktopPets
@@ -60,7 +60,7 @@ internal static class DesktopPets
                         check.Stop();
                         bool moved = shishka.Left > shishkaStart + 20 && mouse.Left < mouseStart - 20;
                         bool positionsWork = shishka.CheckPosition() && mouse.CheckPosition();
-                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka) && mouse.CheckHome(shishka) && mouse.CheckPanel(shishka);
+                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka) && mouse.CheckHome(shishka) && mouse.CheckFun(shishka) && mouse.CheckPanel(shishka);
                         app.Shutdown(gazeWorks && moved && positionsWork && meetingWorks && shishka.IsLoaded && mouse.IsLoaded &&
                             shishka.FramesShown > 4 && mouse.FramesShown > 4 ? 0 : 2);
                     };
@@ -210,6 +210,7 @@ internal sealed partial class CatWindow : Window
         var settings = new MenuItem {Header="Галерея и настройки…"};
         settings.Click+=delegate {Leader.OpenPanel();};
         menu.Items.Add(settings);
+        AddFunMenu(menu);
         AddHomeMenu(menu);
         var resume=new MenuItem{Header="Возобновить"};
         resume.Click+=delegate {Leader.Resume();};
@@ -428,7 +429,7 @@ internal sealed partial class CatWindow : Window
         }
         idleClock.Restart();
         lastCursor = null;
-        nextAction = DateTime.UtcNow.AddMilliseconds(random.Next(3500, 10000)*(Activity==0?2.2:Activity==2?.55:1));
+        nextAction = DateTime.UtcNow.AddMilliseconds(random.Next(3500, 10000)*(Mode==1?4:Activity==0?2.2:Activity==2?.55:1));
         ShowFrame();
     }
 

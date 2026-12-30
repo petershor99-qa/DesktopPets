@@ -271,6 +271,7 @@ internal sealed partial class CatWindow
     }
     private void Affection(bool prolonged)
     {
+        if(prolonged && touching && Fx(1)){PlayFun(8);return;}
         bool royal = story != null && story.Royal;
         mood = Mood.Cosy;
         if (isMouse && prolonged && touching && Allowed(23) && CanMeet(OtherCat) && OtherCat.row == 0 && !recent.Contains(23))

@@ -61,6 +61,14 @@ internal sealed partial class CatWindow
         p.Unloaded+=delegate {presence.Tick-=updatePauseOnTick;};
         p.Children.Add(ButtonFor("Вернуть кошек на главный экран",delegate {ResetPlaces();OpenSettings();}));
         p.Children.Add(LabelFor("Тихий режим убирает беготню. Пауза останавливает движение. Вернуть кошек можно через трей.",12));
+        view.Children.Add(Card(p));
+        p=new StackPanel{Width=379};
+        p.Children.Add(LabelFor("Эффекты",16,true));
+        p.Children.Add(LabelFor("Игры запускаются вручную через правый клик по кошке → Игры и эффекты.",13));
+        for(int i=0;i<FxNames.Length;i++){
+            int id=i;
+            p.Children.Add(Toggle(FxNames[id],Fx(id),v=>Store("fx."+id,v?1:0)));
+        }
         view.Children.Add(Card(p));return view;
     }
     private StackPanel StatsView()

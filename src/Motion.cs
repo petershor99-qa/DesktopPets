@@ -126,9 +126,10 @@ internal sealed partial class CatWindow
                 if (elapsed <= c.Duration)
                 {
                     double t = (double)elapsed / c.Duration;
-                    A.RenderPose(c.A, Direction, elapsed, t, x, c.X, f, c.FloorA, Area);
+                    if(!Direct) A.RenderPose(c.A, Direction, elapsed, t, x, c.X, f, c.FloorA, Area);
                     if (B != null) B.RenderPose(c.B, -Direction, elapsed, t, y, c.Y, g, c.FloorB, Area);
                     DrawObjects(step, elapsed, t);
+                    ExtraFx(this,c,elapsed,t);
                     return;
                 }
                 step++;
@@ -140,6 +141,7 @@ internal sealed partial class CatWindow
         {
             clock.Stop();
             StopPurr();
+            ClearLayer();
             ClearObjects();
             Release(A, completed);
             if (B != null) Release(B, completed);
