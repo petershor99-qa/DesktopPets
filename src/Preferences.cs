@@ -113,6 +113,7 @@ internal sealed partial class CatWindow
         foreach(var c in new[]{this,OtherCat})
         {
             c.SetSize(.85+.15*prefs.Get(c.Key("size"),1,2));
+            c.Rest();
             c.Topmost=prefs.Get(c.Key("pin"),1,1)>0;
             c.Opacity=Math.Max(.25,prefs.Get(c.Key("opacity"),100)/100.0);
         }
@@ -185,6 +186,7 @@ internal sealed partial class CatWindow
             if(stop)c.timer.Stop();else c.timer.Start();
             if(hide)c.Hide();else if(!c.IsVisible)c.Show();
         }
+        RoomVisibility(stop);ConfigureSensors();
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct Bounds {public int L,T,R,B;}

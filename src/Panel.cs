@@ -20,7 +20,7 @@ internal sealed partial class CatWindow
         }));
         SliderRow(p,"Следить за курсором",Key("gaze"),0,100,30,n=>gazeCredit=0);
         SliderRow(p,"Непрозрачность",Key("opacity"),25,100,100,n=>Opacity=n/100.0);
-        p.Children.Add(Toggle("Поверх окон",Topmost,v=>{Topmost=v;Store(Key("pin"),v?1:0);}));
+        p.Children.Add(Toggle("Поверх окон",Topmost,v=>{Topmost=v;Leader.RoomVisibility(paused);Store(Key("pin"),v?1:0);}));
         return Card(p);
     }
     private WrapPanel SettingsView()
@@ -69,6 +69,9 @@ internal sealed partial class CatWindow
             int id=i;
             p.Children.Add(Toggle(FxNames[id],Fx(id),v=>Store("fx."+id,v?1:0)));
         }
+        view.Children.Add(Card(p));
+        p=new StackPanel{Width=379};
+        AddLeisureSettings(p);
         view.Children.Add(Card(p));return view;
     }
     private StackPanel StatsView()

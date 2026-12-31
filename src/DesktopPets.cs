@@ -60,7 +60,7 @@ internal static class DesktopPets
                         check.Stop();
                         bool moved = shishka.Left > shishkaStart + 20 && mouse.Left < mouseStart - 20;
                         bool positionsWork = shishka.CheckPosition() && mouse.CheckPosition();
-                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka) && mouse.CheckHome(shishka) && mouse.CheckFun(shishka) && mouse.CheckPanel(shishka);
+                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka) && mouse.CheckHome(shishka) && mouse.CheckFun(shishka) && mouse.CheckLeisure(shishka) && mouse.CheckPanel(shishka);
                         app.Shutdown(gazeWorks && moved && positionsWork && meetingWorks && shishka.IsLoaded && mouse.IsLoaded &&
                             shishka.FramesShown > 4 && mouse.FramesShown > 4 ? 0 : 2);
                     };
@@ -194,6 +194,7 @@ internal sealed partial class CatWindow : Window
                 Math.Abs(movement.X) < SystemParameters.MinimumHorizontalDragDistance &&
                 Math.Abs(movement.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             if (!isDragging) Lift();
+            Swing(dragWindowStart.X+movement.X-Left);
             Left = dragWindowStart.X + movement.X;
             Top = dragWindowStart.Y + movement.Y;
         };
@@ -211,6 +212,7 @@ internal sealed partial class CatWindow : Window
         settings.Click+=delegate {Leader.OpenPanel();};
         menu.Items.Add(settings);
         AddFunMenu(menu);
+        AddRoomMenu(menu);
         AddHomeMenu(menu);
         var resume=new MenuItem{Header="Возобновить"};
         resume.Click+=delegate {Leader.Resume();};
@@ -219,7 +221,7 @@ internal sealed partial class CatWindow : Window
         var play = new MenuItem { Header = "Случайная анимация" };
         play.Click += delegate { PlayRandom(); };
         var pin = new MenuItem { Header = "Поверх окон", IsCheckable = true, IsChecked = true };
-        pin.Click += delegate { Topmost = pin.IsChecked; Store(Key("pin"),Topmost?1:0); };
+        pin.Click += delegate { Topmost = pin.IsChecked; Leader.RoomVisibility(paused); Store(Key("pin"),Topmost?1:0); };
         var quit = new MenuItem { Header = "Закрыть обоих питомцев" };
         quit.Click += delegate { Application.Current.Shutdown(); };
         menu.Items.Add(play);
@@ -429,7 +431,7 @@ internal sealed partial class CatWindow : Window
         }
         idleClock.Restart();
         lastCursor = null;
-        nextAction = DateTime.UtcNow.AddMilliseconds(random.Next(3500, 10000)*(Mode==1?4:Activity==0?2.2:Activity==2?.55:1));
+        nextAction = DateTime.UtcNow.AddMilliseconds(random.Next(3500, 10000)*(NightRest?6:Mode==1?4:Activity==0?2.2:Activity==2?.55:1));
         ShowFrame();
     }
 
@@ -528,7 +530,7 @@ internal sealed partial class CatWindow : Window
             return false;
 
         if (story != null || other.story != null || away || other.away) return false;
-        if(Meetings==0 || Mode==1 || preview)return false;
+        if(Meetings==0 || Mode==1 || NightRest || preview)return false;
         int choice = ChooseScene(random.Next(100));
         if(choice<0)return false;
         if (choice >= ClassicCount) StartPair(choice);

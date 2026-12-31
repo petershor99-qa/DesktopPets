@@ -17,6 +17,7 @@ internal sealed partial class CatWindow
 
     public void WatchInactivity()
     {
+        SetUpLeisure();
         ScheduleOutfit();
         OtherCat.ScheduleOutfit();
         presence.Interval = TimeSpan.FromSeconds(1);
@@ -25,6 +26,7 @@ internal sealed partial class CatWindow
             RefreshMode();
             if(DateTime.UtcNow>=flushAt){prefs.Save();flushAt=DateTime.UtcNow.AddSeconds(30);}
             if(paused)return;
+            MaybePlay(DateTime.UtcNow);
             var info = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
             if (GetLastInputInfo(ref info))
                 SetAway(unchecked((uint)Environment.TickCount - info.Tick) >= 300000);
@@ -36,7 +38,7 @@ internal sealed partial class CatWindow
     {
         if (away == value || dragStart.HasValue || OtherCat.dragStart.HasValue) return;
         away = OtherCat.away = value;
-        if(!value && real && Mode==0 && Meetings!=0 && prefs.Get("door",1,1)>0 && WorkArea().Contains(new Point(OtherCat.CenterX,OtherCat.Top+OtherCat.Height/2)))
+        if(!value && real && !NightRest && Mode==0 && Meetings!=0 && prefs.Get("door",1,1)>0 && WorkArea().Contains(new Point(OtherCat.CenterX,OtherCat.Top+OtherCat.Height/2)))
         {
             ResetStrokes();OtherCat.ResetStrokes();
             HomeScene(600);
@@ -47,7 +49,7 @@ internal sealed partial class CatWindow
             cat.CancelScene();
             cat.ResetStrokes();
             if (value) cat.BeginAction(Sleep);
-            else if(Mode==1)cat.BeginAction(Wake);else cat.Welcome();
+            else if(Mode==1 || NightRest)cat.BeginAction(Wake);else cat.Welcome();
         }
     }
     private double CursorCenter()
@@ -128,8 +130,9 @@ internal sealed partial class CatWindow
         DateTime now = DateTime.UtcNow;
         CatWindow cat = OtherCat;
         if (away) { BeginAction(Sleep); return; }
-        if(Mode==1)
+        if(Mode==1 || NightRest)
         {
+            if(NightRest && Allowed(309) && random.Next(3)!=0){BeginAction(Sleep);return;}
             int calm=Pick(300,13,i=>i==309 || i==311 || i==312);
             if(calm<0)Rest();else BeginAction(calm-300);
             return;

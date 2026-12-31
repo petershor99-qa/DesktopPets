@@ -71,6 +71,7 @@ internal sealed partial class CatWindow
         private double ax, bx, af, bf;
         private readonly Stopwatch clock = new Stopwatch();
         public bool SleepAfter, Royal, Petting;
+        public Action OnFinish;
         public int Total;
         public Story(CatWindow a, CatWindow b, int direction)
         {
@@ -140,6 +141,7 @@ internal sealed partial class CatWindow
         public void Finish(bool completed)
         {
             clock.Stop();
+            if(OnFinish!=null)OnFinish();
             StopPurr();
             ClearLayer();
             ClearObjects();

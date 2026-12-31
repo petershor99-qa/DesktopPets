@@ -12,7 +12,9 @@ internal sealed partial class CatWindow
         "Пенальти · выбери угол за 2 сек.","Пузырьки","Светлячки","Первый снег","Личный дождик",
         "Статическое электричество","Портал · лапой по носу","Секретная операция","Уютный вечер",
         "Подоконник · выбери окно за 3 сек.","По следам · веди курсор","Почеши пузико","На рыбалке",
-        "Расчёска · проведи по шерсти","Шорох пакетика · потряси курсором"
+        "Расчёска · проведи по шерсти","Шорох пакетика · потряси курсором",
+        "Ксерокс","Стакан на краю","Разряд на двоих","Охота на муху","Гирлянда",
+        "Прятки · выбери окно за 3 сек.","Скалолаз · выбери окно за 3 сек.","Кругом голова","Помощница"
     };
     private static readonly string[] FxNames={"Сердечки при ласке","Искры при долгой ласке","Следы при беге","Пыль и тени при прыжке"};
     private bool Fx(int id){return !preview && prefs.Get("fx."+id,id==0?1:0,1)>0;}
@@ -25,7 +27,7 @@ internal sealed partial class CatWindow
         group.Items.Add(toys);group.Items.Add(weather);group.Items.Add(stories);
         for(int i=0;i<FunNames.Length;i++){
             int id=i;
-            var target=id>=4 && id<=8?weather:id>=9 && id<=11?stories:id==12 || id==15?group:toys;
+            var target=id>=4 && id<=8?weather:(id>=9 && id<=11 || id>=18 && id<=20)?stories:id==12 || id==15 || id==23 || id==24?group:toys;
             AddMenuAction(target,FunNames[id],delegate {PlayFun(id);});
         }
         group.Items.Add(new Separator());
@@ -127,12 +129,15 @@ internal sealed partial class CatWindow
     private static readonly Geometry Heart=Geometry.Parse("M0,7 C-19,-5 -5,-14 0,-6 C5,-14 19,-5 0,7Z");
     private static readonly Geometry Bolt=Geometry.Parse("M6,0 L-3,14 L4,14 L0,25 L14,9 L7,9 L13,0Z");
     private static readonly Geometry Feather=Geometry.Parse("M0,0 Q-40,-18 -16,-54 Q8,-40 0,0Z");
-    private void PlayFun(int id)
+    private void PlayFun(int id,bool manual=true)
     {
         if(OtherCat==null || dragStart.HasValue || OtherCat.dragStart.HasValue)return;
         if(paused)return;
-        var a=id==0?Leader:id==3 || id==9 || id==10 || id==11 || id==17?MouseCat:this;
-        var b=id==9 || id==10 || id==11 || id==17?a.OtherCat:null;
+        bool pair=id==9 || id==10 || id==11 || id==17 || (id>=18 && id<=20);
+        var a=id==0?Leader:id==3 || pair || id==26?MouseCat:this;
+        var b=pair?a.OtherCat:null;
+        if(manual && Enabled(5) && Array.IndexOf(ToysForRest,id)>=0)
+            prefs.Put("likes."+id,Math.Min(999,prefs.Get("likes."+id,0,999)+1));
         var area=a.WorkArea();
         int dir=a.CenterX<area.Left+area.Width/2?1:-1;
         if(b!=null && !area.Contains(new Point(b.CenterX,b.Top+b.Height/2))){
@@ -148,7 +153,8 @@ internal sealed partial class CatWindow
         else if(id<=1 || id==13)a.Chase(s,id);
         else if(id==2)Snack(s);
         else if(id==3)Penalty(s,middle);
-        else if(id==12)Perch(s);
+        else if(id==12 || id==23 || id==24)Perch(s,id);
+        else if(id>=18)Comedy(s,id,l,r);
         else if(id==9 || id==10 || id==11)Duet(s,id,l,r);
         else if(id==14){
             s.Solo(800,Pose.Side,x);s.Solo(4500,Pose.Belly,x);s.Solo(900,Pose.Knead,x);s.Solo(1100,Pose.Pet,x);
@@ -172,7 +178,7 @@ internal sealed partial class CatWindow
                 if(i==s.Steps.Count-1)s.ClearLayer();else s.Effects(id,time*.001);
             };
         }
-        s.Direct=id==0 || id==1 || id==3 || id==12 || id==13;
+        s.Direct=id==23 || id==24 || id==0 || id==1 || id==3 || id==12 || id==13;
         s.Start();
     }
     private void Chase(Story s,int id)
@@ -262,13 +268,14 @@ internal sealed partial class CatWindow
     private static readonly uint OwnPid=(uint)System.Diagnostics.Process.GetCurrentProcess().Id;
     [DllImport("user32.dll")]private static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
-    private static void Perch(Story s)
+    private static void Perch(Story s,int id)
     {
+        s.OnFinish=delegate {s.A.picture.Clip=null;};
         IntPtr window=IntPtr.Zero;
         double x=s.A.CenterX,f=s.Floor,start=x,top=f;
         bool falling=false;
         int since=0;
-        s.Solo(3000,Pose.Up,x);s.Solo(60000,Pose.Loaf,x);
+        s.Solo(3000,Pose.Up,x);s.Solo(id==12?60000:8500,Pose.Loaf,x);
         s.Animate=delegate(int i,int ms,double t){
             if(i==0){s.Follow(Pose.Up,start,top,ms,t);return;}
             if(window==IntPtr.Zero && !falling)window=s.A.real?GetForegroundWindow():s.TestWindow;
@@ -283,7 +290,30 @@ internal sealed partial class CatWindow
                     var q=s.A.PointFromScreen(new Point(rect.R,rect.T));
                     double left=Math.Max(s.Area.Left,s.A.Left+p.X),right=Math.Min(s.Area.Right,s.A.Left+q.X);
                     double roof=s.A.Top+p.Y+16;
-                    ok=right-left>=s.A.Width && roof>=s.Area.Top+s.A.Height && roof<s.Area.Bottom;
+                    if(id!=12 && right-left>60){
+                        double end=s.A.Top+s.A.PointFromScreen(new Point(rect.R,rect.B)).Y;
+                        double side=left-s.Area.Left>s.Area.Right-right?-1:1;
+                        double edge=side<0?left:right;
+                        double peek=.76+.17*Math.Sin(ms*.003);
+                        double target=edge+side*(id==23?(peek-.5)*s.A.picture.Width:s.A.Width*.36);
+                        if(target>=s.Area.Left+s.A.Width/2 && target<=s.Area.Right-s.A.Width/2 && end>roof+90){
+                            double k=Clamp(ms/850.0,0,1);
+                            double progress=Clamp((ms-850)/6100.0,0,1);
+                            double height=id==24?progress-.085*Math.Sin(progress*6*Math.PI):.55;
+                            double y=Clamp(end-(end-roof)*height,s.Area.Top+s.A.Height,s.Area.Bottom);
+                            x=start+(target-start)*k;f=top+(y-top)*k;
+                            s.Follow(k<1?Pose.Hop:id==24?Pose.Knead:Pose.Blink,x,f,ms,ms%640/640.0);
+                            if(id==23){
+                                if(k<1)return;
+                                s.A.picture.Source=s.A.gaze[side<0?4:12];
+                                s.A.picture.RenderTransform=Transform.Identity;
+                                s.A.picture.Clip=new RectangleGeometry(new Rect(
+                                    side<0?0:s.A.picture.Width*(1-peek),0,s.A.picture.Width*peek,s.A.Height));
+                            }
+                            return;
+                        }
+                    }
+                    ok=id==12 && right-left>=s.A.Width && roof>=s.Area.Top+s.A.Height && roof<s.Area.Bottom;
                     if(ok){
                         double k=Math.Min(1,ms/680.0);
                         x=start+((left+right)/2-start)*k;
@@ -293,7 +323,7 @@ internal sealed partial class CatWindow
                         return;
                     }
                 }
-                s.A.timer.Interval=TimeSpan.FromMilliseconds(25);falling=true;since=ms;s.Total=3000+ms+1200;
+                s.A.picture.Clip=null;s.A.timer.Interval=TimeSpan.FromMilliseconds(25);falling=true;since=ms;s.Total=3000+ms+1200;
             }
             double drop=Clamp((ms-since)/620.0,0,1);
             s.Follow(drop<1?Pose.Hang:Pose.Land,x,f+(s.Area.Bottom-f)*drop*drop,ms,drop<1?drop:Clamp((ms-since-620)/580.0,0,1));
