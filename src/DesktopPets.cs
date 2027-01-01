@@ -12,8 +12,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-[assembly: System.Reflection.AssemblyVersion("2.3.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.3.1")]
+[assembly: System.Reflection.AssemblyVersion("2.4.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.4.0")]
 [assembly: System.Reflection.AssemblyTitle("Desktop Pets")]
 
 internal static class DesktopPets
@@ -60,7 +60,7 @@ internal static class DesktopPets
                         check.Stop();
                         bool moved = shishka.Left > shishkaStart + 20 && mouse.Left < mouseStart - 20;
                         bool positionsWork = shishka.CheckPosition() && mouse.CheckPosition();
-                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka) && mouse.CheckHome(shishka) && mouse.CheckFun(shishka) && mouse.CheckLeisure(shishka) && mouse.CheckPanel(shishka);
+                        bool meetingWorks = shishka.CheckMeeting(mouse) && mouse.CheckLife(shishka) && mouse.CheckWorld(shishka) && mouse.CheckHome(shishka) && mouse.CheckFun(shishka) && mouse.CheckLeisure(shishka) && mouse.CheckPanel(shishka) && mouse.CheckCozy(shishka);
                         app.Shutdown(gazeWorks && moved && positionsWork && meetingWorks && shishka.IsLoaded && mouse.IsLoaded &&
                             shishka.FramesShown > 4 && mouse.FramesShown > 4 ? 0 : 2);
                     };
@@ -405,6 +405,7 @@ internal sealed partial class CatWindow : Window
     {
         picture.RenderTransform = IsRunning && runPoseTransform != null ? runPoseTransform : Transform.Identity;
         if (row == Sleep && mirrorNap) picture.RenderTransform = new ScaleTransform(-1,1);
+        if(real && breath!=null && (row==0 || row==Sleep))UpdateBreathing();
         picture.Source = poses[row][frame];
         FramesShown++;
         timer.Interval = TimeSpan.FromMilliseconds(IsRunning ? 16 : row == 0 && tracksCursorThisRest ? 33 : FrameTimes[row]);
@@ -430,7 +431,7 @@ internal sealed partial class CatWindow : Window
         }
         idleClock.Restart();
         lastCursor = null;
-        nextAction = DateTime.UtcNow.AddMilliseconds(random.Next(3500, 10000)*(NightRest?6:Mode==1?4:Activity==0?2.2:Activity==2?.55:1));
+        nextAction = DateTime.UtcNow.AddMilliseconds(random.Next(3500, 10000)*Pace*(NightRest?6:Mode==1?4:Activity==0?2.2:Activity==2?.55:1));
         ShowFrame();
     }
 

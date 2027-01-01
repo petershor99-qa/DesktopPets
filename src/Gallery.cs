@@ -31,12 +31,12 @@ internal sealed partial class CatWindow
     private static readonly string[] BasicNames={"В покое","Бег вправо","Бег влево","Взмах лапкой","Прыжок","Смущение",
         "Любопытство","Прищур","Ласка","Сон","Пробуждение","Умывание","Зевок"};
     private static readonly string[] PersonalNames={"Примерить костюм","Прогулка","Наблюдение и охота","Ласка","Скучала","На ручках"};
-    private static readonly string[] Sections={"Все сцены","Вдвоём","Игрушки и истории","Привычки","Движения","Характер","Пасхалки","Дома"};
+    private static readonly string[] Sections={"Все сцены","Вдвоём","Игрушки и истории","Привычки","Движения","Характер","Пасхалки","Дома","Уют","Избранное"};
     private sealed class Entry
     {
         public int Id,Category;
         public string Name;
-        public bool Manual {get{return Id==600 || Id==610 || Id==611 || Id==104 || Id==310 || Id==404 || Id==405;}}
+        public bool Manual {get{return Id==700 || Id==707 || Id>=800 || Id==600 || Id==610 || Id==611 || Id==104 || Id==310 || Id==404 || Id==405;}}
     }
     private static List<Entry> Catalog()
     {
@@ -48,10 +48,15 @@ internal sealed partial class CatWindow
         add(HomeNames,600,7);add(ClassicNames,0,1);add(Titles,ClassicCount,1);add(WorldNames,100,2);
         add(HabitNames,200,3);add(BasicNames,300,4);add(PersonalNames,400,5);
         add(new[]{"Парад двух величеств"},500,6);
+        add(CozyNames,700,8);
+        for(int i=0;i<FunNames.Length-1;i++) // The typing reaction is already listed as 700.
+            list.Add(new Entry{Id=800+i,Category=2,Name=FunNames[i]});
         return list;
     }
     private void Perform(int id)
     {
+        if(id>=800){PlayFun(id-800);return;}
+        if(id>=700){Cozy(id-700);return;}
         if(id>=600){HomeScene(id);return;}
         CancelScene();
         if(id==500)RoyalRace();
@@ -75,12 +80,12 @@ internal sealed partial class CatWindow
         private CatWindow a,b;
         private readonly DispatcherTimer pulse=new DispatcherTimer();
         private int ticks;
-        private readonly Image[] slots=new Image[4];
+        private readonly Image[] slots=new Image[5];
         public Stage()
         {
             ClipToBounds=true;
             Width=470;Height=258;
-            for(int i=0;i<4;i++){slots[i]=new Image();Children.Add(slots[i]);}
+            for(int i=0;i<slots.Length;i++){slots[i]=new Image();Children.Add(slots[i]);}
             pulse.Interval=TimeSpan.FromMilliseconds(50);
             pulse.Tick+=delegate {
                 if(++ticks>145){Stop();return;}
@@ -105,20 +110,34 @@ internal sealed partial class CatWindow
             a.nextMeeting=b.nextMeeting=DateTime.MaxValue;
             a.Rest();b.Rest();
             a.timer.Start();b.timer.Start();
-            (chosen.isMouse?a:b).Perform(id);
+            var actor=chosen.isMouse?a:b;
+            if(id>=900){
+                var demo=new Story(actor,null,1);
+                double cx=actor.CenterX;
+                if(id==900){demo.Petting=true;demo.Solo(2900,Pose.Pet,cx);}
+                if(id==901){demo.Solo(1500,Pose.Run,cx+210);demo.Solo(1500,Pose.Run,cx);}
+                if(id==902)for(int j=0;j<3;j++)demo.Solo(970,Pose.Hop,cx);
+                if(id==903){
+                    demo.Solo(3600,Pose.Hang,cx);
+                    demo.Animate=delegate(int i,int ms,double t){
+                        actor.picture.RenderTransform=new RotateTransform(7*Math.Sin(ms*.006)*(1-t));
+                    };
+                }
+                demo.Start();
+            }else actor.Perform(id);
             ticks=0;Paint();pulse.Start();
         }
         private void Paint()
         {
             Story s=a.story ?? b.story;
-            Window[] actors={a,b,s==null?null:s.First,s==null?null:s.Second};
+            Window[] actors={a,b,s==null?null:s.First,s==null?null:s.Second,s==null?null:s.Layer};
             Rect r=Rect.Empty;
             foreach(var w in actors)if(w!=null && w.IsVisible)r.Union(new Rect(w.Left,w.Top,w.Width,w.Height));
             if(r.IsEmpty)return;
             double zoom=Math.Min(.94,Math.Min(454/r.Width,245/r.Height));
             double left=235-(r.Left+r.Width/2)*zoom;
             double top=238-r.Bottom*zoom;
-            for(int i=0;i<4;i++)
+            for(int i=0;i<slots.Length;i++)
             {
                 var w=actors[i];var slot=slots[i];
                 if(w==null || !w.IsVisible){slot.Source=null;continue;}

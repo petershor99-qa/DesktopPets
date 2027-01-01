@@ -46,10 +46,25 @@ internal sealed partial class CatWindow
          <ContentPresenter/>
         </Border>
         <ControlTemplate.Triggers>
-          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bg' Property='Background' Value='#F5F5FA'/></Trigger>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bg' Property='Background' Value='#206852CA'/></Trigger>
           <Trigger Property='IsSelected' Value='True'><Setter TargetName='bg' Property='Background' Value='#EDE8FF'/><Setter Property='Foreground' Value='#563BB8'/><Setter Property='FontWeight' Value='SemiBold'/></Trigger>
         </ControlTemplate.Triggers>");
-    private static Brush ColorOf(string hex){return (Brush)new BrushConverter().ConvertFromString("#"+hex);}
+    private static bool dark;
+    private static Brush ColorOf(string hex){
+        if(dark){
+            switch(hex){
+            case "FFFFFF":hex="292834";break;
+            case "F6F5FB":hex="1C1B24";break;
+            case "6147BE":case "6043C2":case "6448C6":break;
+            case "E8E2FF":case "E9E3FF":hex="423659";break;
+            case "FFE6C8":case "FFEBCF":hex="503A32";break;
+            case "DDF3EB":hex="22463F";break;
+            case "EBE9F3":case "F0EFF6":case "F0EDFD":case "F3F1FC":case "F5F4FA":hex="383647";break;
+            case "292640":hex="FAF8FF";break;
+            default:hex="D5CBF5";break;
+            }
+        }else if(hex=="F6F5FB")hex="FAF7F1";
+        return (Brush)new BrushConverter().ConvertFromString("#"+hex);}
     private static TextBlock LabelFor(string title,double size=14,bool bold=false,string color="292640")
     {
         return new TextBlock{Text=title,FontSize=size,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
@@ -74,7 +89,7 @@ internal sealed partial class CatWindow
             for(int j=0;j<buttons.Children.Count;j++)
             {
                 var b=(Button)buttons.Children[j];
-                b.Background=j==i?Brushes.White:Brushes.Transparent;
+                b.Background=j==i?ColorOf("FFFFFF"):Brushes.Transparent;
                 b.Foreground=ColorOf(j==i?"5C41C7":"656279");
             }
         };
@@ -91,7 +106,7 @@ internal sealed partial class CatWindow
     }
     private static CheckBox Toggle(string title,bool initial,Action<bool> apply)
     {
-        var c=new CheckBox{Content=title,Template=Switch,Cursor=Cursors.Hand,IsChecked=initial,Margin=new Thickness(0,6,0,6)};
+        var c=new CheckBox{Foreground=ColorOf("292640"),Content=title,Template=Switch,Cursor=Cursors.Hand,IsChecked=initial,Margin=new Thickness(0,6,0,6)};
         c.Click+=delegate {apply(c.IsChecked==true);};return c;
     }
     private static Border Card(UIElement content,string color="FFFFFF")
@@ -104,6 +119,9 @@ internal sealed partial class CatWindow
         var wrap=new Grid{Height=100,ClipToBounds=true};
         var art=new Image{Source=poses[0][0],Height=137,Width=137,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,7,0,-46)};
         wrap.Children.Add(art);
+        EventHandler update=delegate {art.Source=picture.Source;};
+        wrap.Loaded+=delegate {update(null,null);Leader.presence.Tick+=update;};
+        wrap.Unloaded+=delegate {Leader.presence.Tick-=update;};
         var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(19,0,0,0)};
         text.Children.Add(LabelFor(Title,23,true));
         text.Children.Add(LabelFor(isMouse?"Гроза холодильника":"Её Величество",14,false,"58516B"));

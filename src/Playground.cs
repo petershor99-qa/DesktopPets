@@ -14,10 +14,10 @@ internal sealed partial class CatWindow
         "Подоконник · выбери окно за 3 сек.","По следам · веди курсор","Почеши пузико","На рыбалке",
         "Расчёска · проведи по шерсти","Шорох пакетика · потряси курсором",
         "Ксерокс","Стакан на краю","Разряд на двоих","Охота на муху","Гирлянда",
-        "Прятки · выбери окно за 3 сек.","Скалолаз · выбери окно за 3 сек.","Кругом голова","Помощница"
+        "Прятки · выбери окно за 3 сек.","Скалолаз · выбери окно за 3 сек.","Кругом голова","Месить лапками"
     };
     private static readonly string[] FxNames={"Сердечки при ласке","Искры при долгой ласке","Следы при беге","Пыль и тени при прыжке"};
-    private bool Fx(int id){return !preview && prefs.Get("fx."+id,id==0?1:0,1)>0;}
+    private bool Fx(int id){return !Muted && !preview && prefs.Get("fx."+id,id==0?1:0,1)>0;}
     private void AddFunMenu(ContextMenu menu)
     {
         var group=new MenuItem{Header="Игры и эффекты"};
@@ -44,6 +44,7 @@ internal sealed partial class CatWindow
     private sealed partial class Story
     {
         private Prop layer;
+        public Prop Layer {get{return layer;}}
         private DrawingGroup drawing;
 
         public void ClearLayer(){
@@ -135,8 +136,9 @@ internal sealed partial class CatWindow
         if(OtherCat==null || dragStart.HasValue || OtherCat.dragStart.HasValue)return;
         if(paused)return;
         bool pair=id==9 || id==10 || id==11 || id==17 || (id>=18 && id<=20);
-        var a=id==0?Leader:id==3 || pair || id==26?MouseCat:this;
+        var a=id==0?Leader:id==3 || pair?MouseCat:this;
         var b=pair?a.OtherCat:null;
+        if(real && manual && Enabled(5) && id<25)a.prefs.Count(a.Key("toy."+id));
         if(manual && Enabled(5) && Array.IndexOf(ToysForRest,id)>=0)
             prefs.Put("likes."+id,Math.Min(999,prefs.Get("likes."+id,0,999)+1));
         var area=a.WorkArea();
@@ -180,6 +182,7 @@ internal sealed partial class CatWindow
             };
         }
         s.Direct=id==2 || id==17 || id==23 || id==24 || id==0 || id==1 || id==3 || id==12 || id==13;
+        if(pair && real)prefs.Count("games");
         s.Start();
     }
     private void Chase(Story s,int id)
@@ -502,7 +505,7 @@ internal sealed partial class CatWindow
     {
         if(paused || dragStart.HasValue)return;
         var area=WorkArea();
-        double x=Clamp(area.Left+prefs.Get(Key("spotX"),5000,10000)*area.Width/10000,area.Left+Width/2,area.Right-Width/2);
+        double x=Clamp(area.Left+prefs.Get(Key("spotX"),isMouse?6500:3500,10000)*area.Width/10000,area.Left+Width/2,area.Right-Width/2);
         double y=Clamp(area.Top+prefs.Get(Key("spotY"),10000,10000)*area.Height/10000,area.Top+Height,area.Bottom);
         var s=new Story(this,null,x>=CenterX?1:-1);
         s.Add(1500,Pose.Run,Pose.Look,x,0,s.Floor-y);
@@ -512,11 +515,11 @@ internal sealed partial class CatWindow
     }
     private static void ExtraFx(Story s,Cue cue,int ms,double t,double startX)
     {
-        if(s.Animate!=null || s.A.preview)return;
-        if(s.Petting && s.A.Fx(0) && cue.A==Pose.Pet)s.Effects(16,ms*.001);
-        else if(cue.A==Pose.Run && s.A.Fx(2) && cue.X!=startX)
+        if(s.Animate!=null)return;
+        if(s.Petting && (s.A.preview || s.A.Fx(0)) && cue.A==Pose.Pet)s.Effects(16,ms*.001);
+        else if(cue.A==Pose.Run && (s.A.preview || s.A.Fx(2)) && cue.X!=startX)
             Trail(s,ms,Math.Sign(cue.X-startX));
-        else if(cue.A==Pose.Hop && s.A.Fx(3)){
+        else if(cue.A==Pose.Hop && (s.A.preview || s.A.Fx(3))){
             double h=Math.Sin(t*Math.PI);
             s.PaintScene(s.A.CenterX,s.A.Top+s.A.Height-36+19*h,180,72,delegate(DrawingContext g){
                 g.PushOpacity(.36-.2*h);
