@@ -91,38 +91,60 @@ internal sealed partial class CatWindow
         }
         actor.PlayFun(fav>=0 && random.Next(2)==0?fav:ToysForRest[random.Next(ToysForRest.Length)],false);
     }
+    private static readonly string[] LeisureHelp={
+        "Быстро поводите мышью влево и вправо несколько раз. Мышонька проследит за курсором и встряхнёт головой.",
+        "Печатайте быстро, не двигая мышью. Мышонька достанет клавиатуру. Учитывается ритм ввода, текст не читается.",
+        "Зажмите левую кнопку на кошке и потяните в сторону. Лапы качнутся вслед за движением и плавно остановятся.",
+        "С 23 до 7 по местному времени кошки чаще спят. До утра отключаются реакции на встряхивание и печать, а также редкие игры.",
+        "Закройте настройки. В обычном режиме свободные кошки могут сами поиграть или устроиться на мебели. Первый раз — не раньше чем через 15 минут. Между играми проходит от 18 минут.",
+        "Чаще запускайте вручную пузыри, светлячков, снег, аквариум, муху или гирлянду. При включённых редких играх кошки чаще выбирают любимую."
+    };
+    private int SwingLevel {get{return prefs.Get("swingLevel",1,2);}}
     private void AddLeisureSettings(StackPanel p){
         p.Children.Add(LabelFor("Привычки и реакции",16,true));
+        var levels=SelectFrom(new[]{"Лёгкое","Среднее","Заметное"},SwingLevel,v=>Store("swingLevel",v));
+        levels.IsEnabled=Enabled(2);
+        levels.Opacity=levels.IsEnabled?1:.55;
+        var memory=new StackPanel();
+        Action refreshMemory=delegate {
+            memory.Children.Clear();
+            if(!Enabled(5))return;
+            int best=Favourite();
+            memory.Children.Add(LabelFor(best<0?"Пока нет любимой игры":"Чаще выбирали · "+FunNames[best],13));
+            memory.Children.Add(ButtonFor("Забыть любимые игры",delegate {
+                foreach(int id in ToysForRest)prefs.Put("likes."+id,0);
+                SaveNow();memory.Children.Clear();
+                memory.Children.Add(Hint("Счётчики игр сброшены."));
+            }));
+        };
         for(int j=0;j<LeisureNames.Length;j++){
             int n=j;
             p.Children.Add(Toggle(LeisureNames[n],Enabled(n),v=>{
                 Store("leisure."+n,v?1:0);
                 if(n<2)Leader.ConfigureSensors();
+                if(n==2){levels.IsEnabled=v;levels.Opacity=v?1:.55;}
                 if(n==4)Leader.nextToy=DateTime.UtcNow.AddMinutes(15);
-                if(n==5)OpenSettings();
+                if(n==5)refreshMemory();
             }));
+            p.Children.Add(Hint(LeisureHelp[n]));
+            if(n==1)p.Children.Add(Hint("Обе реакции работают, когда кошки свободны. После любой из них обе делают перерыв на 4 минуты."));
+            if(n==2)p.Children.Add(levels);
         }
-        p.Children.Add(LabelFor("Печать определяется примерно, по ритму ввода без движения мыши. Текст не читается. Ночь с 23 до 7.",12));
-        int best=Favourite();
-        if(Enabled(5)){
-            p.Children.Add(LabelFor(best<0?"Пока нет любимой игры":"Чаще выбирали · "+FunNames[best],13));
-            p.Children.Add(ButtonFor("Забыть любимые игры",delegate {
-                foreach(int id in ToysForRest)prefs.Put("likes."+id,0);
-                SaveNow();OpenSettings();
-            }));
-        }
+        refreshMemory();p.Children.Add(memory);
     }
-    private double swingAngle, swingX;
+    private double swingAngle, swingX, swingSpeed;
     private void Swing(double dx){
         if(!Enabled(2) || paused)return;
-        // Sample once per animation frame, independently of the mouse polling rate.
-        double target=Clamp(-dx*.14,-3.5,3.5);
-        swingAngle+=Clamp((target-swingAngle)*.24,-.65,.65);
-        if(Math.Abs(swingAngle)<.03)swingAngle=0;
+        // A damped pendulum, sampled by the drag timer. Keep the pivot near the shoulders.
+        double limit=SwingLevel==0?3.5:SwingLevel==1?7:10;
+        double target=limit*dx/Math.Sqrt(dx*dx+49);
+        swingSpeed=Clamp(.62*swingSpeed+.135*(target-swingAngle),-limit*.19,limit*.19);
+        swingAngle=Clamp(swingAngle+swingSpeed,-limit,limit);
+        if(dx==0 && Math.Abs(swingAngle)<.05 && Math.Abs(swingSpeed)<.02)swingAngle=swingSpeed=0;
         var m=Matrix.Identity;
         m.Scale(1.25,1.25);
-        m.Rotate(swingAngle);
         m.Translate(0,Height/208*12);
+        m.RotateAt(swingAngle,0,-Height*.47);
         if(picture.RenderTransform.Value!=m)picture.RenderTransform=new MatrixTransform(m);
     }
 

@@ -7,26 +7,29 @@ internal sealed partial class CatWindow
     private bool CheckSoftDrag(){
         foreach(double scale in new[]{.85,1,1.15}){
             SetSize(scale);
+            foreach(int level in new[]{0,1,2})
             foreach(int active in new[]{0,1}){
+                prefs.Put("swingLevel",level);
+                double limit=new[]{3.5,7,10}[level];
                 prefs.Put("leisure.2",active);
                 dragStart=new Point();Lift();
                 double old=0,peak=0;
                 foreach(int direction in new[]{1,-1,0}){
-                    for(int i=0;i<24;i++){
-                        swingX=Left-direction*45;Advance();
+                    for(int i=0;i<36;i++){
+                        swingX=Left-direction*8;Advance();
                         var m=picture.RenderTransform.Value;
                         double angle=Math.Atan2(m.M12,m.M11)*180/Math.PI;
                         peak=Math.Max(peak,Math.Abs(angle));
-                        if(Math.Abs(angle-old)>.651 || Math.Abs(angle)>3.501)return false;
+                        if(Math.Abs(angle-old)>limit*.19+.001 || Math.Abs(angle)>limit+.001)return false;
                         old=angle;
                     }
                 }
-                if(Math.Abs(old)>.01 || (active==1?peak<1:peak>.01))return false;
+                if(Math.Abs(old)>.01 || (active==1?peak<limit*.72:peak>.01))return false;
                 EndDrag();CancelScene();
                 if(isDragging || dragStart.HasValue || picture.RenderTransform.Value.M12!=0)return false;
             }
         }
-        prefs.Put("leisure.2",0);SetSize(1);return true;
+        prefs.Put("swingLevel",1);prefs.Put("leisure.2",0);SetSize(1);return true;
     }
     private bool CheckLanding(){
         var area=WorkArea();

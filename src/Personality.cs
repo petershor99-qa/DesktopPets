@@ -220,7 +220,7 @@ internal sealed partial class CatWindow
     {
         CancelScene();
         isDragging = true;
-        swingX=Left;swingAngle=0;
+        swingX=Left;swingAngle=swingSpeed=0;
         if(Enabled(2) && !paused)timer.Interval=TimeSpan.FromMilliseconds(25);
         RenderPose(Pose.Hang,1,0,0,CenterX,CenterX,Top+Height,Top+Height,WorkArea());
     }
