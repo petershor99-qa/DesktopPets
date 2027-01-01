@@ -16,7 +16,7 @@ app="$work/stage/DesktopPets.app"
 bin="$app/Contents/MacOS"
 mkdir -p "$bin" "$app/Contents/Resources" macos/out
 dotnet restore macos --locked-mode -p:NuGetAuditMode=all -p:WarningsAsErrors="NU1903%3BNU1904"
-dotnet publish macos --no-restore -c Release -r "$rid" --self-contained true -p:DebugType=None -o "$bin"
+dotnet publish macos --no-restore -c Release -r "$rid" --self-contained true -p:PublishSingleFile=true -p:DebugType=None -o "$bin"
 clang -fobjc-arc -dynamiclib -Wall -Werror -framework AppKit -framework CoreGraphics -framework ServiceManagement \
   -install_name @rpath/libDesktopPetsBridge.dylib macos/Bridge.m -o "$bin/libDesktopPetsBridge.dylib"
 version=$(python3 macos/bundle.py "$app")
@@ -30,5 +30,10 @@ ln -s /Applications "$work/stage/Applications"
 name="DesktopPets-$version-$rid.dmg"
 hdiutil create -quiet -volname "DesktopPets $version" -srcfolder "$work/stage" -format UDZO "$work/$name"
 hdiutil verify "$work/$name"
+mkdir -p "$work/mount"
+hdiutil attach -nobrowse -readonly -mountpoint "$work/mount" "$work/$name"
+trap 'hdiutil detach "$work/mount" >/dev/null || exit 1; rm -rf "$work"' EXIT
+codesign --verify --deep --strict "$work/mount/DesktopPets.app"
+"$work/mount/DesktopPets.app/Contents/MacOS/DesktopPets" --smoke-test
 cp "$work/$name" macos/out/
 (cd macos/out && shasum -a 256 "$name" > SHA256SUMS.txt)

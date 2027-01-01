@@ -13,9 +13,14 @@ internal sealed class PetApplication : Avalonia.Application {
     public static int Main(string[] args){
         Smoke=args.Contains("--smoke-test");
         if(!OperatingSystem.IsMacOS() && !Smoke)return 64;
+        if(OperatingSystem.IsMacOS()){
+            NativeLibrary.SetDllImportResolver(typeof(PetApplication).Assembly,(name,asm,paths)=>
+                name==MacHost.Library?NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory,"libDesktopPetsBridge.dylib")):IntPtr.Zero);
+        }
         using var mutex=new System.Threading.Mutex(true,Smoke?"DesktopPetsSmoke":"DesktopPetsTwoCats",out bool first);
         if(!first)return 3;
         return AppBuilder.Configure<PetApplication>().UsePlatformDetect()
+            .With(new MacOSPlatformOptions{ShowInDock=false})
             .StartWithClassicDesktopLifetime(args,ShutdownMode.OnExplicitShutdown);
     }
     public override void Initialize(){Styles.Add(new FluentTheme());}
@@ -100,23 +105,45 @@ internal sealed partial class CatWindow {
             pet_window((uint)h,out rect,out int pid)!=0 && pid!=Environment.ProcessId;
     }
     private bool FullScreen(){
-        if(!OperatingSystem.IsMacOS() || pet_window(0,out var bounds,out _)==0)return false;
+        if(!OperatingSystem.IsMacOS() || FullscreenMode==0)return false;
+        uint number=pet_window(0,out var bounds,out _);
+        if(number==0)return false;
         foreach(var c in new[]{this,OtherCat}){
             var screen=Screens.ScreenFromWindow(c);
             if(screen==null)continue;
             var r=screen.Bounds;
-            if(bounds.L<=r.X+1 && bounds.T<=r.Y+1 && bounds.R>=r.Right-1 && bounds.B>=r.Bottom-1)return true;
+            if(!r.Contains(new PixelPoint((bounds.L+bounds.R)/2,(bounds.T+bounds.B)/2)))continue;
+            if(Fills(bounds,r)){covered[r]=number;return true;}
+            covered.Remove(r);
         }
         return false;
     }
-    private bool Covered()=>FullScreen();
+    private static bool Fills(WindowBoundsInfo b,PixelRect r)=>
+        b.L<=r.X+1 && b.T<=r.Y+1 && b.R>=r.Right-1 && b.B>=r.Bottom-1;
+    private readonly Dictionary<PixelRect,uint> covered=new();
+    private bool Covered(){
+        foreach(var c in new[]{this,OtherCat}){
+            var screen=Screens.ScreenFromWindow(c);
+            if(screen==null || !covered.TryGetValue(screen.Bounds,out uint id))continue;
+            if(WindowBounds((IntPtr)id,out var b) && Fills(b,screen.Bounds))return true;
+            covered.Remove(screen.Bounds);
+        }
+        return false;
+    }
+    private static long lastEvent=long.MinValue;
+    private static uint StableEventTick(long now,double idle){
+        long observed=now-(long)Math.Min(idle*1000,int.MaxValue);
+        // GetLastInputInfo on Windows returns a stable timestamp. On macOS an elapsed
+        // duration reconstructed from two clocks may wobble even during complete rest.
+        if(lastEvent==long.MinValue || observed>lastEvent+16 || observed<lastEvent-250)
+            lastEvent=observed;
+        return unchecked((uint)lastEvent);
+    }
     private static bool GetLastInputInfo(ref LastInput info){
         if(!OperatingSystem.IsMacOS())return false;
         double idle=MacHost.pet_idle();
         if(!double.IsFinite(idle) || idle<0)return false;
-        // Stabilise polling jitter without collecting input events or key codes.
-        long now=Environment.TickCount64;
-        info.Tick=unchecked((uint)(now-(long)Math.Min(idle*1000,int.MaxValue)));
+        info.Tick=StableEventTick(Environment.TickCount64,idle);
         return true;
     }
     private static bool Startup(bool? enabled){

@@ -58,7 +58,10 @@ internal class PetWindow : Avalonia.Controls.Window {
         SystemDecorations=SystemDecorations.None;CanResize=false;
         TransparencyLevelHint=new[]{WindowTransparencyLevel.Transparent};
         ExtendClientAreaToDecorationsHint=false;
-        Opened+=delegate {MacHost.Overlay(Handle);};
+        Opened+=delegate {
+            MacHost.Overlay(Handle);
+            if(Opacity==0 || IgnoringClicks)IgnoreClicks();
+        };
     }
     private PetWindow parentWindow;
     public void LinkOwner(PetWindow parent){parentWindow=parent;}

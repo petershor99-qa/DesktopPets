@@ -29,6 +29,9 @@ internal sealed partial class CatWindow {
         Preset(0);
         var config=ParseProfile(ExportText());Require(config["rhythm"]==0,"export");
         try{ParseProfile(Header+"\nstartup=1");throw new Exception("import allowed startup");}catch(FormatException){}
+        Require(StableEventTick(10000,1)==StableEventTick(10100,1.099) &&
+            StableEventTick(10200,.1)==10100,"idle clock jitter");
+        lastEvent=long.MinValue;
         prefs.Put("leisure.1",1);int trigger=-1;
         for(int i=0;i<13;i++)trigger=Gesture(new Point(120,50),true);
         Require(trigger==26,"typing rhythm");
