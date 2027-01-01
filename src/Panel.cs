@@ -46,6 +46,8 @@ internal sealed partial class CatWindow
         p.Children.Add(LabelFor("Совместные игры",16,true));
         p.Children.Add(SelectFrom(new[]{"Только вручную","Редко","Обычно","Часто"},Meetings,v=>Store("frequency",v)));
         p.Children.Add(Hint("Как часто кошки сами начинают совместные сценки. Вручную их можно запустить через меню кошки."));
+        view.Children.Add(Card(p));
+        p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("В полноэкранных приложениях",14,true));
         p.Children.Add(SelectFrom(new[]{"Без изменений","Пауза","Скрыть"},FullscreenMode,v=>{
             Store("fullscreen",v);RefreshMode();
@@ -73,7 +75,7 @@ internal sealed partial class CatWindow
                 : "Кнопка ставит обеих кошек на паузу, а через полчаса возвращает выбранный режим.";
         };
         p.Children.Add(ButtonFor("Не беспокоить · 30 минут",delegate {ChangeMode(4);updatePause();}));
-        p.Children.Add(pause);
+        updatePause();p.Children.Add(pause);
         EventHandler updatePauseOnTick=delegate {updatePause();};
         p.Loaded+=delegate {updatePause();presence.Tick+=updatePauseOnTick;};
         p.Unloaded+=delegate {presence.Tick-=updatePauseOnTick;};
@@ -85,7 +87,7 @@ internal sealed partial class CatWindow
         p.Children.Add(Hint("Для ручного запуска нажмите правой кнопкой на кошку → Игры и эффекты."));
         for(int i=0;i<FxNames.Length;i++){
             int id=i;
-            p.Children.Add(Toggle(FxNames[id],Fx(id),v=>Store("fx."+id,v?1:0)));
+            p.Children.Add(Toggle(FxNames[id],prefs.Get("fx."+id,id==0?1:0,1)>0,v=>Store("fx."+id,v?1:0)));
             p.Children.Add(Hint(FxHelp[id]));
         }
         p.Children.Add(LabelFor("Как играть",16,true));
@@ -116,6 +118,17 @@ internal sealed partial class CatWindow
             row.Children.Add(Card(tile,new[]{"E9E3FF","FFEBCF","DDF3EB"}[i]));
         }
         p.Children.Add(LabelFor("Счётчики учитывают события на рабочем столе. Предпросмотр в галерее на них не влияет."));
+        foreach(var c in new[]{MouseCat,this}){
+            int best=-1,score=0;
+            for(int j=0;j<FunNames.Length;j++){
+                int count=prefs.Get(c.Key("toy."+j),0,int.MaxValue);
+                if(count>score){best=j;score=count;}
+            }
+            int seconds=prefs.Get(c.Key("sleepSeconds"),0,int.MaxValue);
+            p.Children.Add(LabelFor(c.Title+"   ·   Сон "+seconds/3600+" ч "+seconds/60%60+" мин",18,true));
+            p.Children.Add(Hint(best<0?"Включите запоминание любимых игр и поиграйте с кошкой.":"Чаще выбирали вручную — "+FunNames[best]+" ("+score+")"));
+        }
+        p.Children.Add(Hint("Длительность сна учитывается с версии 2.4.0, без пауз."));
         return p;
     }
     private static Action OpenSettings;
@@ -126,23 +139,21 @@ internal sealed partial class CatWindow
     }
     private Window CreatePanel()
     {
-        double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-18)/910,(SystemParameters.WorkArea.Height-45)/840));
-        var w=new Window{Title="DesktopPets   /   "+typeof(CatWindow).Assembly.GetName().Version.ToString(3),Width=910*scale+16,
-            Height=840*scale+39,MinWidth=390,MinHeight=350,
-            WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=ColorOf("F6F5FB"),
+        int theme=prefs.Get("theme",0,2);
+        dark=theme==2 || theme==0 && Object.Equals(Microsoft.Win32.Registry.GetValue(
+            @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1),0);
+        double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-24)/1120,(SystemParameters.WorkArea.Height-52)/768));
+        var w=new Window{Title="DesktopPets   /   2.4.0",Width=1120*scale+16,Height=768*scale+39,
+            MinWidth=390,MinHeight=350,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=ColorOf("F6F5FB"),
             FontFamily=new FontFamily("Segoe UI"),FontSize=14};
-        var root=new DockPanel{Width=884,Height=820,Background=ColorOf("F6F5FB")};
-        w.Content=new Viewbox{Child=root,Stretch=Stretch.Uniform,Margin=new Thickness(10,8,0,4)};
-        var head=new DockPanel{Margin=new Thickness(0,0,12,14)};
-        DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
-        var brand=new StackPanel{Orientation=Orientation.Horizontal};
-        brand.Children.Add(new Image{Source=life[5],Width=49,Height=52});
-        var name=LabelFor("DesktopPets",24,true);
-        name.VerticalAlignment=VerticalAlignment.Center;
-        brand.Children.Add(name);
-        head.Children.Add(brand);
-        var nav=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-        head.Children.Add(nav);
+        var root=new DockPanel{Width=1098,Height=748,Background=ColorOf("F6F5FB")};
+        w.Content=new Viewbox{Child=root,Stretch=Stretch.Uniform,Margin=new Thickness(10)};
+        var nav=new StackPanel{Width=162};
+        var rail=Card(nav);
+        DockPanel.SetDock(rail,Dock.Left);root.Children.Add(rail);
+        nav.Children.Add(new Image{Source=life[5],Height=103});
+        nav.Children.Add(LabelFor("DesktopPets",23,true));
+        nav.Children.Add(Hint("2.4.0   /   Уютные будни"));
         var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         root.Children.Add(scroll);
         var stage=new Stage();
@@ -152,7 +163,7 @@ internal sealed partial class CatWindow
         gallery.Children.Add(Card(left));gallery.Children.Add(Card(right));
         var all=Catalog();
         var search=new TextBox{Padding=new Thickness(7),Margin=new Thickness(0,0,0,9),ToolTip="Поиск по названию"};
-        var list=new ListBox{Height=451,BorderThickness=new Thickness(0),FontSize=14};
+        var list=new ListBox{Background=ColorOf("FFFFFF"),Foreground=ColorOf("292640"),Height=365,BorderThickness=new Thickness(0),FontSize=14};
         ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);
         var title=LabelFor("",22,true);
         var note=LabelFor("",13,false,"635F76");note.Margin=new Thickness(0,10,0,15);
@@ -167,15 +178,17 @@ internal sealed partial class CatWindow
             if(current==null)return;
             stage.Visibility=Visibility.Visible;actions.IsEnabled=true;
             int id=current.Id;
-            picker.Visibility=id>=600?Visibility.Collapsed:Visibility.Visible;
+            picker.Visibility=(id>=600 && id<700 || id>=708 && id<800)?Visibility.Collapsed:Visibility.Visible;
             title.Text=current.Name;
             stage.Play(chosen,id);
             controls.Children.Clear();
+            controls.Children.Add(Toggle("В избранном",prefs.Get("star."+id,0,1)>0,v=>{Store("star."+id,v?1:0);refresh();}));
             if(id==600)controls.Children.Add(Toggle("Встречать после пяти минут отсутствия",prefs.Get("door",1,1)>0,v=>Store("door",v?1:0)));
+            else if(id==701)controls.Children.Add(Toggle("Дыхание в покое",Allowed(701),v=>Store("play.701",v?1:0)));
             else if(current.Manual)controls.Children.Add(LabelFor("Только вручную или в ответ на действие.",13));
             else controls.Children.Add(SelectFrom(new[]{"Вручную","Обычная","★  Любимая"},
                 Weight(id),v=>{Store("play."+id,v);refresh();}));
-            note.Text=id>=600?HomeNotes[id-600]:id==104?"На рабочем столе зажми мяч левой кнопкой и брось его.":"Ручной запуск доступен при любой частоте. Настройки сохраняются автоматически.";
+            note.Text=id>=600 && id<700?HomeNotes[id-600]:id==104?"На рабочем столе зажми мяч левой кнопкой и брось его.":"Ручной запуск доступен при любой частоте. Настройки сохраняются автоматически.";
         };
         bool filling=false;
         refresh=delegate {
@@ -184,10 +197,10 @@ internal sealed partial class CatWindow
             int selected=0;
             foreach(var e in all)
             {
-                if(section>0 && section!=e.Category)continue;
+                if(section==9?prefs.Get("star."+e.Id,0,1)==0:section>0 && section!=e.Category)continue;
                 if(e.Name.IndexOf(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)<0)continue;
                 if(e==current)selected=list.Items.Count;
-                string prefix=Weight(e.Id)==2?"★  ":Weight(e.Id)==0?"○  ":"";
+                string prefix=prefs.Get("star."+e.Id,0,1)>0?"♥  ":e.Manual?"":Weight(e.Id)==2?"★  ":Weight(e.Id)==0?"○  ":"";
                 list.Items.Add(new ListBoxItem{Content=prefix+e.Name,Template=ListRow,Cursor=Cursors.Hand,Tag=e,Padding=new Thickness(5,6,0,6)});
             }
             filling=false;
@@ -216,7 +229,7 @@ internal sealed partial class CatWindow
         }
         redraw();left.Children.Add(categories);
         left.Children.Add(LabelFor("Поиск по названию",12));
-        search.BorderThickness=new Thickness(0);search.Background=Brushes.Transparent;search.Margin=new Thickness(0);
+        search.Foreground=ColorOf("292640");search.BorderThickness=new Thickness(0);search.Background=Brushes.Transparent;search.Margin=new Thickness(0);
         left.Children.Add(new Border{Child=search,CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,7),Background=ColorOf("F5F4FA")});left.Children.Add(list);
         search.TextChanged+=delegate {refresh();};
         right.Children.Add(title);
@@ -234,20 +247,15 @@ internal sealed partial class CatWindow
         actions.Children.Add(ButtonFor("↻   Повторить",show));
         right.Children.Add(LabelFor("Частота появления",14,true));
         right.Children.Add(controls);right.Children.Add(note);right.Children.Add(actions);
-        Action<int> active=i=>{
-            for(int j=0;j<nav.Children.Count;j++)
-            {
-                var tab=(Button)nav.Children[j];
-                tab.Background=i==j?ColorOf("6043C2"):Brushes.Transparent;
-                tab.Foreground=i==j?Brushes.White:ColorOf("68637C");
-            }
+        actions.Children.Add(ButtonFor("⚄  Случайная",delegate {
+            if(list.Items.Count>0){list.SelectedIndex=random.Next(list.Items.Count);list.ScrollIntoView(list.SelectedItem);show();}
+        }));
+        BuildRail(w,nav,scroll,gallery,stage,refresh);
+        openEntry=id=>{
+            section=0;search.Clear();redraw();current=all.Find(e=>e.Id==id);
+            ((Button)nav.Children[8]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         };
-        OpenSettings=delegate {active(1);stage.Stop();scroll.Content=SettingsView();scroll.ScrollToTop();};
-        nav.Children.Add(ButtonFor("Галерея",delegate {active(0);scroll.Content=gallery;scroll.ScrollToTop();show();},true));
-        nav.Children.Add(ButtonFor("Настройки",OpenSettings));
-        nav.Children.Add(ButtonFor("Статистика",delegate {active(2);stage.Stop();scroll.Content=StatsView();scroll.ScrollToTop();}));
-        w.Closed+=delegate {stage.Dispose();OpenSettings=null;SaveNow();if(panel==w)panel=null;};
-        active(0);scroll.Content=gallery;refresh();
+        w.Closed+=delegate {stage.Dispose();openEntry=null;OpenSettings=null;SaveNow();if(panel==w)panel=null;};
         return w;
     }
 }

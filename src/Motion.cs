@@ -46,7 +46,7 @@ internal sealed partial class CatWindow
     {
         Look, Away, Up, Sky, Reverse, Back, Blink, Nuzzle, Reach, Crouch, Lick, Tail, Flick,
         Walk, Run, Hop, Nap, Loaf, Shake, Paw, Clean, Stretch, Open, Outfit,
-        Hang, Land, Pet, Startled, Stern, WaveHello, Bow, Turn, Adjust, ChaseTail, Scratch, Side, Belly, Knead, Inhale, Sneeze, Dream, Taste, Wiggle, LongStretch, Watch, Chew, Guard, Retreat, Shin, Rub, Arch, Curl, Ask, Sniff, Eat, Fed, Climb, Balance, Lap, Purr, Quilt, Feet, Nest, Basket, Judge
+        Hang, Land, Pet, Startled, Stern, WaveHello, Bow, Turn, Adjust, ChaseTail, Scratch, Side, Belly, Knead, Inhale, Sneeze, Dream, Taste, Wiggle, LongStretch, Watch, Chew, Guard, Retreat, Shin, Rub, Arch, Curl, Ask, Sniff, Eat, Fed, Climb, Balance, Lap, Purr, Quilt, Feet, Nest, Basket, Judge, SoftPaws, Snooze, Yawning, StillBelly, Wrapped, Ear, Closed
     }
 
     // One clock drives both actors. Destinations are absolute window centres and floor levels in DIPs.
@@ -249,6 +249,15 @@ internal sealed partial class CatWindow
                 if(p==Pose.Balance || p==Pose.Rub)sy=1-.024*pulse;
                 if(p==Pose.Sniff || p==Pose.Eat || p==Pose.Fed)flip=dir;
                 break;
+            case Pose.SoftPaws:
+                sprite=habits[4+ms/350%2]; tilt=1.6*Math.Sin(ms*Math.PI/350);
+                sy=1-.018*Math.Abs(Math.Sin(ms*Math.PI/350)); break;
+            case Pose.Snooze: sprite=habits[8]; flip=-dir; sy=1+.012*Math.Sin(ms*.002);break;
+            case Pose.Yawning: sprite=poses[Yawn][Math.Min(poses[Yawn].Length-1,(int)(t*poses[Yawn].Length))];break;
+            case Pose.StillBelly: sprite=habits[3];sy=1+.012*Math.Sin(ms*.002);break;
+            case Pose.Wrapped: sprite=WrappedFrame();flip=dir;break;
+            case Pose.Closed: sprite=habits[7];break;
+            case Pose.Ear: sprite=EarFrame();break;
             case Pose.Judge: sprite=t>.38 && t<.52?poses[5][2]:poses[0][0]; tilt=-4*pulse;break;
             case Pose.Adjust: sprite = life[5]; tilt = 7*sway*(1-t); break;
         }

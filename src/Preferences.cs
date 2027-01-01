@@ -45,11 +45,13 @@ internal sealed partial class CatWindow
             }
             catch(IOException){} catch(UnauthorizedAccessException){}
         }
+        public bool Empty {get{return values.Count==0;}}
         public int Get(string key,int fallback=0,int max=100)
         {
             int n;
             return values.TryGetValue(key,out n) && n>=0 && n<=max ? n : fallback;
         }
+        public void Remove(string key){if(values.Remove(key))Dirty=true;}
         public void Put(string key,int n){values[key]=n; Dirty=true;}
         public void Count(string key){Put(key,Get(key,0,int.MaxValue-1)+1);}
         public bool Save()
@@ -74,7 +76,7 @@ internal sealed partial class CatWindow
     private string Key(string name){return (isMouse?"mouse.":"shishonka.")+name;}
     private bool real {get{return positionFile!=null;}}
     private int Activity {get{return prefs.Get(Key("activity"),1,2);}}
-    private double MeetingDelay { get {return Meetings==1?2.5:Meetings==3?.5:1;} }
+    private double MeetingDelay { get {return Pace*(Meetings==1?2.5:Meetings==3?.5:1);} }
     private int Meetings {get{return prefs.Get("frequency",2,3);}}
     private int Mode {get{return prefs.Get("mode",real?1:0,3);}}
     // Keep existing settings compatible: 0 = off, 1 = pause (default), 2 = hide.
@@ -110,6 +112,7 @@ internal sealed partial class CatWindow
     public void Install(string settingsPath=null)
     {
         prefs=OtherCat.prefs=new Options(settingsPath ?? Path.Combine(Path.GetDirectoryName(positionFile),"settings.txt"));
+        if(prefs.Empty)SetCalmDefaults();
         foreach(var c in new[]{this,OtherCat})
         {
             c.SetSize(.85+.15*prefs.Get(c.Key("size"),1,2));

@@ -26,6 +26,7 @@ internal sealed partial class CatWindow
             RefreshMode();
             if(DateTime.UtcNow>=flushAt){prefs.Save();flushAt=DateTime.UtcNow.AddSeconds(30);}
             if(paused)return;
+            CozyTick();OtherCat.CozyTick();
             MaybePlay(DateTime.UtcNow);
             var info = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
             if (GetLastInputInfo(ref info))
@@ -130,6 +131,7 @@ internal sealed partial class CatWindow
         DateTime now = DateTime.UtcNow;
         CatWindow cat = OtherCat;
         if (away) { BeginAction(Sleep); return; }
+        if(!NightRest && TryCozy())return;
         if(Mode==1 || NightRest)
         {
             if(NightRest && Allowed(309) && random.Next(3)!=0){BeginAction(Sleep);return;}
