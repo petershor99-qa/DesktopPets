@@ -1,20 +1,29 @@
 using System;
+using System.Runtime.InteropServices;
+#if !MAC_DESKTOP
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Runtime.InteropServices;
+#endif
 
 internal sealed partial class CatWindow
 {
     private enum Toy { Yarn, Box, Butterfly, Laser, Ball, Cucumber, Fish, Wish, Tea, Milk, LeftFish, RightFish, Door }
     private sealed class Prop : Window
     {
+#if !MAC_DESKTOP
         [DllImport("user32.dll", EntryPoint="GetWindowLongW")]
         private static extern int ExtendedStyle(IntPtr hwnd,int index);
         [DllImport("user32.dll", EntryPoint="SetWindowLongW")]
         private static extern int ExtendedStyle(IntPtr hwnd,int index,int value);
+#endif
+#if MAC_DESKTOP
+        private static readonly RelativePoint SpriteCenter=RelativePoint.Center;
+#else
+        private static readonly Point SpriteCenter=new Point(.5,.5);
+#endif
         private readonly Image icon;
         public readonly Toy Kind;
         public Prop(Toy kind, CatWindow owner, bool grab)
@@ -23,17 +32,26 @@ internal sealed partial class CatWindow
             double size=kind==Toy.Door?167:kind==Toy.Box?182:kind==Toy.Wish?88:kind==Toy.Laser?24:
                 kind==Toy.Ball?42:kind==Toy.Yarn?51:kind==Toy.Butterfly?48:70;
             Width=Height=size;
+#if !MAC_DESKTOP
             WindowStyle=WindowStyle.None;
             AllowsTransparency=true;
             ResizeMode=ResizeMode.NoResize;
+#else
+            MakeOverlay();
+#endif
             ShowInTaskbar=false;
             ShowActivated=false;
             Topmost=owner.Topmost;
+#if !MAC_DESKTOP
             Owner=owner;
+#else
+            LinkOwner(owner);
+#endif
             Opacity=owner.Opacity;
             Background=Brushes.Transparent;
-            icon=new Image { Source=Art(kind), RenderTransformOrigin=new Point(.5,.5) };
+            icon=new Image { Source=Art(kind), RenderTransformOrigin=SpriteCenter };
             Content=icon;
+#if !MAC_DESKTOP
             if(grab) Cursor=Cursors.Hand;
             else SourceInitialized+=delegate { PassThrough(); };
         }
@@ -47,6 +65,13 @@ internal sealed partial class CatWindow
         {
             get {return (ExtendedStyle(new WindowInteropHelper(this).Handle,-20)&0x20)!=0;}
         }
+#else
+            if(grab)Cursor=Cursors.Hand;
+            else Opened+=delegate {PassThrough();};
+        }
+        public void PassThrough(){IgnoreClicks();}
+        public bool ClickThrough {get{return IgnoringClicks;}}
+#endif
         public void Place(Rect area,double x,double y,double spin,double width)
         {
             Left=Clamp(x-Width/2,area.Left,area.Right-Width);

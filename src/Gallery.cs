@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+#if !MAC_DESKTOP
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -81,6 +83,13 @@ internal sealed partial class CatWindow
         private readonly DispatcherTimer pulse=new DispatcherTimer();
         private int ticks;
         private readonly Image[] slots=new Image[5];
+        public void IsVisibleForDemo(bool value){
+#if MAC_DESKTOP
+            IsVisible=value;
+#else
+            Visibility=value?Visibility.Visible:Visibility.Hidden;
+#endif
+        }
         public Stage()
         {
             ClipToBounds=true;
@@ -131,9 +140,18 @@ internal sealed partial class CatWindow
         {
             Story s=a.story ?? b.story;
             Window[] actors={a,b,s==null?null:s.First,s==null?null:s.Second,s==null?null:s.Layer};
+#if !MAC_DESKTOP
             Rect r=Rect.Empty;
             foreach(var w in actors)if(w!=null && w.IsVisible)r.Union(new Rect(w.Left,w.Top,w.Width,w.Height));
             if(r.IsEmpty)return;
+#else
+            Rect r=default;
+            foreach(var w in actors)if(w!=null && w.IsVisible){
+                var rect=new Rect(w.Left,w.Top,w.Width,w.Height);
+                r=r.Width==0?rect:r.Union(rect);
+            }
+            if(r.Width==0)return;
+#endif
             double zoom=Math.Min(.94,Math.Min(454/r.Width,245/r.Height));
             double left=235-(r.Left+r.Width/2)*zoom;
             double top=238-r.Bottom*zoom;
@@ -146,7 +164,11 @@ internal sealed partial class CatWindow
                 slot.Source=src.Source;
                 slot.Width=src.ActualWidth*zoom;slot.Height=src.ActualHeight*zoom;
                 var m=src.RenderTransform.Value;
+#if !MAC_DESKTOP
                 m.OffsetX*=zoom;m.OffsetY*=zoom;
+#else
+                m=new Avalonia.Matrix(m.M11,m.M12,m.M21,m.M22,m.M31*zoom,m.M32*zoom);
+#endif
                 slot.RenderTransformOrigin=src.RenderTransformOrigin;
                 slot.RenderTransform=new MatrixTransform(m);
                 SetLeft(slot,left+(w.Left+(w.Width-src.ActualWidth)/2)*zoom);

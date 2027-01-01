@@ -1,7 +1,10 @@
 using System;
 using System.Runtime.InteropServices;
+#if !MAC_DESKTOP
+using DesktopCursor = System.Windows.Forms.Cursor;
 using System.Windows;
 using System.Windows.Threading;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -12,9 +15,11 @@ internal sealed partial class CatWindow
     private readonly DispatcherTimer presence = new DispatcherTimer();
     [StructLayout(LayoutKind.Sequential)]
     private struct LastInput { public uint Size, Tick; }
+#if !MAC_DESKTOP
     [DllImport("user32.dll")]
     private static extern bool GetLastInputInfo(ref LastInput info);
 
+#endif
     public void WatchInactivity()
     {
         SetUpLeisure();
@@ -56,7 +61,7 @@ internal sealed partial class CatWindow
     private double CursorCenter()
     {
         if(preview)return CenterX+150;
-        var cursor = System.Windows.Forms.Cursor.Position;
+        var cursor = DesktopCursor.Position;
         Point local = PointFromScreen(new Point(cursor.X,cursor.Y));
         Rect area = WorkArea();
         return Clamp(Left+local.X,area.Left+Width/2,area.Right-Width/2);

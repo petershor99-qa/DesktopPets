@@ -6,3 +6,8 @@
 *.pdb
 *.position
 *.position.tmp
+
+/macos/bin/
+/macos/obj/
+/macos/out/
+.DS_Store
