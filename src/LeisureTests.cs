@@ -1,9 +1,47 @@
 using System;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 internal sealed partial class CatWindow
 {
+    private sealed partial class Story
+    {
+        public bool PrintsBehind(double dx){
+            if(layer==null || drawing==null || dx==0 || !layer.ClickThrough)return false;
+            var visual=new DrawingVisual();
+            using(var g=visual.RenderOpen())g.DrawDrawing(drawing);
+            var bmp=new RenderTargetBitmap(340,72,96,96,PixelFormats.Pbgra32);
+            bmp.Render(visual);
+            var pixels=new int[340*72];
+            bmp.CopyPixels(pixels,340*4,0);
+            int visible=0;
+            for(int j=0;j<pixels.Length;j++){
+                if(pixels[j]==0)continue;
+                if((layer.Left+j%340-A.CenterX)*dx>=0)return false;
+                visible++;
+            }
+            return visible>20;
+        }
+    }
+    private bool CheckPrints(){
+        var area=WorkArea();
+        foreach(double scale in new[]{.85,1,1.15})
+        foreach(int dir in new[]{1,-1}){
+            SetSize(scale);Left=dir>0?area.Left:area.Right-Width;Top=area.Bottom-Height;
+            prefs.Put("fx.2",1);Habit(0);
+            int duration=isMouse?720:930;
+            foreach(int ms in new[]{215+duration/2,215+duration+165+duration/2}){
+                story.Draw(ms-25);double before=CenterX;story.Draw(ms);
+                if(!story.PrintsBehind(CenterX-before))return false;
+            }
+            CancelScene();prefs.Put("fx.2",0);Habit(0);story.Draw(215+duration/2);
+            if(story.HasLayer)return false;
+            CancelScene();
+        }
+        SetSize(1);return true;
+    }
     private bool CheckSoftDrag(){
         foreach(double scale in new[]{.85,1,1.15}){
             SetSize(scale);
@@ -82,6 +120,7 @@ internal sealed partial class CatWindow
         c.prefs.Put("leisure.0",1);
         for(int i=0;i<5;i++)if(c.Gesture(new Point(i%2==0?300:100,50),false)!=(i==4?25:-1))return false;
         c.prefs.Put("leisure.0",0);c.prefs.Put("leisure.1",0);
+        if(!CheckPrints() || !c.CheckPrints())return false;
         if(!CheckSoftDrag() || !c.CheckSoftDrag())return false;
         if(!CheckLanding() || !c.CheckLanding())return false;
         var area=WorkArea();

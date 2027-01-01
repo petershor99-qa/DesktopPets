@@ -131,7 +131,7 @@ internal sealed partial class CatWindow
                     if(!Direct) A.RenderPose(c.A, Direction, elapsed, t, x, c.X, f, c.FloorA, Area);
                     if (!Direct && B != null) B.RenderPose(c.B, -Direction, elapsed, t, y, c.Y, g, c.FloorB, Area);
                     DrawObjects(step, elapsed, t);
-                    ExtraFx(this,c,elapsed,t);
+                    ExtraFx(this,c,elapsed,t,x);
                     return;
                 }
                 step++;

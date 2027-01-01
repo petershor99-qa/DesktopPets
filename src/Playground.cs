@@ -190,7 +190,7 @@ internal sealed partial class CatWindow
         s.Animate=delegate(int i,int ms,double t){
             var p=s.Target();
             double dt=Clamp(ms-previous,0,90)*.001;previous=ms;
-            double distance=p.X-x;
+            double oldX=x,distance=p.X-x;
             double step=(id==13?195:400)*dt;
             x=Clamp(x+Clamp(distance,-step,step),s.Area.Left+Width/2,s.Area.Right-Width/2);
             double goal=Clamp(p.Y+66,s.Area.Top+Height,s.Area.Bottom);
@@ -207,7 +207,7 @@ internal sealed partial class CatWindow
                 g.DrawLine(new Pen(Brushes.White,1.5),new Point(0,0),new Point(-15,-46));
                 g.Pop();g.Pop();
             });
-            if(id==13 && !near)Trail(s,ms,distance<0?-1:1);else if(id==13)s.ClearLayer();
+            if(id==13 && !near && x!=oldX)Trail(s,ms,Math.Sign(x-oldX));else if(id==13)s.ClearLayer();
         };
     }
     private static void Snack(Story s)
@@ -510,11 +510,12 @@ internal sealed partial class CatWindow
         s.Add(1800,Pose.Nap,Pose.Look,x,0,s.Floor-y);
         s.SleepAfter=true;s.Start();
     }
-    private static void ExtraFx(Story s,Cue cue,int ms,double t)
+    private static void ExtraFx(Story s,Cue cue,int ms,double t,double startX)
     {
         if(s.Animate!=null || s.A.preview)return;
         if(s.Petting && s.A.Fx(0) && cue.A==Pose.Pet)s.Effects(16,ms*.001);
-        else if(cue.A==Pose.Run && s.A.Fx(2))Trail(s,ms,s.Direction);
+        else if(cue.A==Pose.Run && s.A.Fx(2) && cue.X!=startX)
+            Trail(s,ms,Math.Sign(cue.X-startX));
         else if(cue.A==Pose.Hop && s.A.Fx(3)){
             double h=Math.Sin(t*Math.PI);
             s.PaintScene(s.A.CenterX,s.A.Top+s.A.Height-36+19*h,180,72,delegate(DrawingContext g){
