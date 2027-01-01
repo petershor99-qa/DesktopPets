@@ -84,7 +84,7 @@ internal sealed partial class CatWindow
 #if !MAC_DESKTOP
             Template=SoftButton,
 #else
-            CornerRadius=new CornerRadius(10),
+            CornerRadius=new CornerRadius(10),HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Center,
 #endif
             FontWeight=FontWeights.SemiBold,Background=ColorOf(primary?"6448C6":"F0EDFD"),
             Foreground=primary?Brushes.White:ColorOf("543EA8"),Padding=new Thickness(14,10,14,10),

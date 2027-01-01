@@ -93,3 +93,13 @@ void *pet_sound(const void *bytes,int length){
     [s play];return (__bridge_retained void *)s;
 }
 void pet_stop(void *item){ NSSound *sound=CFBridgingRelease(item);[sound stop]; }
+
+// Test against a window created by the test process without changing other apps.
+int pet_fixture(void *handle,PetBounds *bounds){
+    NSWindow *w=windowOf(handle);
+    if(!w || !w.isVisible)return 0;
+    NSRect frame=w.frame;
+    *bounds=(PetBounds){(int)round(NSMinX(frame)),(int)round(desktopTop()-NSMaxY(frame)),
+                        (int)round(NSMaxX(frame)),(int)round(desktopTop()-NSMinY(frame))};
+    return 1;
+}

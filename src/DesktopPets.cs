@@ -150,8 +150,13 @@ internal sealed partial class CatWindow : Window
             typeof(CatWindow).Assembly.GetManifestResourceInfo("mouse-wave-fixed.png") != null;
         if (!smoke)
         {
+#if MAC_DESKTOP
+            positionFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Library", "Application Support", "DesktopPets", Path.GetFileNameWithoutExtension(resource) + ".position");
+#else
             positionFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "DesktopPets", Path.GetFileNameWithoutExtension(resource) + ".position");
+#endif
         }
         UpdateRunScale(1);
         Width = runPoseTransform == null ? PetWidth * 1.12 : PetWidth * 1.27;

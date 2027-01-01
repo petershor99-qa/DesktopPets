@@ -152,7 +152,9 @@ internal sealed partial class CatWindow
         double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-24)/1120,(SystemParameters.WorkArea.Height-52)/768));
         var w=new Window{Title="DesktopPets   /   "+typeof(CatWindow).Assembly.GetName().Version.ToString(3),Width=1120*scale+16,Height=768*scale+39,
             MinWidth=390,MinHeight=350,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=ColorOf("F6F5FB"),
-            #if !MAC_DESKTOP
+#if MAC_DESKTOP
+            RequestedThemeVariant=dark?Avalonia.Styling.ThemeVariant.Dark:Avalonia.Styling.ThemeVariant.Light,
+#else
             FontFamily=new FontFamily("Segoe UI"),
 #endif
             FontSize=14};

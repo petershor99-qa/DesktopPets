@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+smoke() {
+  python3 -c 'import subprocess,sys; subprocess.run([sys.argv[1],"--smoke-test"],check=True,timeout=120)' "$1"
+}
 case "$(uname -m)" in
   arm64) rid=osx-arm64 ;;
   x86_64) rid=osx-x64 ;;
@@ -25,7 +28,7 @@ for file in "$bin"/*.dylib; do codesign --force --sign - "$file"; done
 codesign --force --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 export DESKTOPPETS_TEST_OUTPUT="$PWD/macos/out/previews"
-"$bin/DesktopPets" --smoke-test
+smoke "$bin/DesktopPets"
 ln -s /Applications "$work/stage/Applications"
 name="DesktopPets-$version-$rid.dmg"
 hdiutil create -quiet -volname "DesktopPets $version" -srcfolder "$work/stage" -format UDZO "$work/$name"
@@ -34,6 +37,6 @@ mkdir -p "$work/mount"
 hdiutil attach -nobrowse -readonly -mountpoint "$work/mount" "$work/$name"
 trap 'hdiutil detach "$work/mount" >/dev/null || exit 1; rm -rf "$work"' EXIT
 codesign --verify --deep --strict "$work/mount/DesktopPets.app"
-"$work/mount/DesktopPets.app/Contents/MacOS/DesktopPets" --smoke-test
+smoke "$work/mount/DesktopPets.app/Contents/MacOS/DesktopPets"
 cp "$work/$name" macos/out/
 (cd macos/out && shasum -a 256 "$name" > SHA256SUMS.txt)

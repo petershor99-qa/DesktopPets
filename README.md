@@ -9,7 +9,9 @@
 
 **[Скачать для Windows](https://github.com/petershor99-qa/DesktopPets/releases/latest/download/DesktopPets.exe)** · [Проверить SHA-256](https://github.com/petershor99-qa/DesktopPets/releases/latest/download/SHA256SUMS.txt) · [Демо «Дома» из 2.1](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.1.0/DesktopPets-home.gif) · [Все версии](https://github.com/petershor99-qa/DesktopPets/releases)
 
-Актуальная стабильная версия доступна по кнопке скачивания. Ветка main может содержать изменения следующего выпуска. [История версий](CHANGELOG.md) · [Как предложить изменения](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Как выпустить версию](docs/RELEASE.md)
+**[Тестовая версия для macOS](docs/MACOS.md)** · Apple Silicon и Intel, macOS 14+. [Сборки и проверки](https://github.com/petershor99-qa/DesktopPets/actions/workflows/macos.yml). Обе платформы используют общие сцены, спрайты и настройки. У тестовых DMG нет подписи Developer ID и нотариализации Apple.
+
+Актуальная стабильная версия для Windows доступна по кнопке скачивания. Ветка main может содержать изменения следующего выпуска. [История версий](CHANGELOG.md) · [Как предложить изменения](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Как выпустить версию](docs/RELEASE.md)
 
 ## [2.4.0 · Уютные будни](https://github.com/petershor99-qa/DesktopPets/releases/tag/v2.4.0)
 

@@ -99,7 +99,11 @@ internal static class MessageBox {
 internal sealed partial class CatWindow {
     [DllImport(MacHost.Library)] private static extern uint pet_window(uint wanted,out WindowBoundsInfo rect,out int pid);
     private static IntPtr GetForegroundWindow()=>OperatingSystem.IsMacOS()?(IntPtr)pet_window(0,out _,out _):IntPtr.Zero;
+    [DllImport(MacHost.Library)] private static extern int pet_fixture(IntPtr h,out WindowBoundsInfo rect);
+    private static PetWindow fixture;
     private static bool WindowBounds(IntPtr h,out WindowBoundsInfo rect){
+        if(PetApplication.Smoke && fixture!=null && h!=IntPtr.Zero && h==fixture.Handle)
+            return pet_fixture(h,out rect)!=0;
         rect=default;
         return h!=IntPtr.Zero && OperatingSystem.IsMacOS() &&
             pet_window((uint)h,out rect,out int pid)!=0 && pid!=Environment.ProcessId;
