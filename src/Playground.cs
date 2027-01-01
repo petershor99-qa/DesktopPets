@@ -79,11 +79,12 @@ internal sealed partial class CatWindow
                 DrawWeather(g,kind,seconds);
             });
         }
-        private double previousX;
+        private double previousX=double.NaN;
+        private int facing;
         public void Follow(Pose pose,double x,double floor,int ms,double t)
         {
-            int facing=x>=previousX?1:-1;
-            previousX=x;
+            if(double.IsNaN(previousX)){previousX=A.CenterX;facing=Direction;}
+            if(Math.Abs(x-previousX)>.5){facing=x>previousX?1:-1;previousX=x;}
             double ease=t*t*(3-2*t);
             A.RenderPose(pose,facing,ms,t,x-facing*ease,x+facing*(1-ease),floor,floor,Area);
         }
@@ -178,7 +179,7 @@ internal sealed partial class CatWindow
                 if(i==s.Steps.Count-1)s.ClearLayer();else s.Effects(id,time*.001);
             };
         }
-        s.Direct=id==23 || id==24 || id==0 || id==1 || id==3 || id==12 || id==13;
+        s.Direct=id==2 || id==17 || id==23 || id==24 || id==0 || id==1 || id==3 || id==12 || id==13;
         s.Start();
     }
     private void Chase(Story s,int id)
@@ -227,7 +228,8 @@ internal sealed partial class CatWindow
             double k=i==1?t:i==0?0:1;
             if(i<=3)s.Object(Toy.Fish).Place(s.Area,start+(target-start)*k,s.Floor-38-100*4*k*(1-k),k*360,i==3?1-t:1);
             else s.HideObjects();
-            if(i>=2)s.Follow(i==2?Pose.Run:i==3?Pose.Taste:Pose.Pet,start+(target-start)*(i==2?t:1),s.Floor,ms,t);
+            if(i<2)s.Follow(i==0?Pose.Watch:Pose.Wiggle,start,s.Floor,ms,t);
+            else s.Follow(i==2?Pose.Run:i==3?Pose.Taste:Pose.Pet,start+(target-start)*(i==2?t:1),s.Floor,ms,t);
         };
     }
     private static void Penalty(Story s,double mid)
@@ -268,35 +270,47 @@ internal sealed partial class CatWindow
     private static readonly uint OwnPid=(uint)System.Diagnostics.Process.GetCurrentProcess().Id;
     [DllImport("user32.dll")]private static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+    [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")]
+    private static extern int FrameBounds(IntPtr h,int attribute,out Bounds rect,int size);
     private static void Perch(Story s,int id)
     {
+        s.KeepHeightOnCancel=true;
         s.OnFinish=delegate {s.A.picture.Clip=null;};
         IntPtr window=IntPtr.Zero;
         double x=s.A.CenterX,f=s.Floor,start=x,top=f;
         bool falling=false;
-        int since=0;
-        s.Solo(3000,Pose.Up,x);s.Solo(id==12?60000:8500,Pose.Loaf,x);
+        int since=0,perchDirection=1;
+        bool attached=false,rejected=false;
+        int duration=id==12?60000:8500;
+        s.Solo(3000,Pose.Up,x);s.Solo(duration+1200,Pose.Loaf,x);
         s.Animate=delegate(int i,int ms,double t){
             if(i==0){s.Follow(Pose.Up,start,top,ms,t);return;}
+            if(rejected)return;
             if(window==IntPtr.Zero && !falling)window=s.A.real?GetForegroundWindow():s.TestWindow;
             Bounds rect=new Bounds();uint pid;
             if(!falling){
-                bool ok=window!=IntPtr.Zero && window!=GetShellWindow() && IsWindowVisible(window) &&
+                bool ok=ms<duration && window!=IntPtr.Zero && window!=GetShellWindow() && IsWindowVisible(window) &&
                     !IsIconic(window) && GetWindowThreadProcessId(window,out pid)!=0 &&
                     (pid!=OwnPid || !s.A.real) && GetWindowRect(window,out rect);
                 if(ok){
-
-                    var p=s.A.PointFromScreen(new Point(rect.L,rect.T));
-                    var q=s.A.PointFromScreen(new Point(rect.R,rect.T));
-                    double left=Math.Max(s.Area.Left,s.A.Left+p.X),right=Math.Min(s.Area.Right,s.A.Left+q.X);
-                    double roof=s.A.Top+p.Y+16;
+                    // DWM omits the invisible resize margins. Convert once, without the
+                    // moving cat's window origin or its fractional pixel rounding.
+                    Bounds frame;
+                    if(FrameBounds(window,9,out frame,Marshal.SizeOf(typeof(Bounds)))==0 &&
+                        frame.L<frame.R && frame.T<frame.B)rect=frame;
+                    var transform=PresentationSource.FromVisual(s.A).CompositionTarget.TransformFromDevice;
+                    var p=transform.Transform(new Point(rect.L,rect.T));
+                    var q=transform.Transform(new Point(rect.R,rect.B));
+                    double left=Math.Max(s.Area.Left,p.X),right=Math.Min(s.Area.Right,q.X);
+                    double roof=p.Y+s.A.Height*.032;
                     if(id!=12 && right-left>60){
-                        double end=s.A.Top+s.A.PointFromScreen(new Point(rect.R,rect.B)).Y;
+                        double end=q.Y;
                         double side=left-s.Area.Left>s.Area.Right-right?-1:1;
                         double edge=side<0?left:right;
                         double peek=.76+.17*Math.Sin(ms*.003);
                         double target=edge+side*(id==23?(peek-.5)*s.A.picture.Width:s.A.Width*.36);
                         if(target>=s.Area.Left+s.A.Width/2 && target<=s.Area.Right-s.A.Width/2 && end>roof+90){
+                            attached=true;
                             double k=Clamp(ms/850.0,0,1);
                             double progress=Clamp((ms-850)/6100.0,0,1);
                             double height=id==24?progress-.085*Math.Sin(progress*6*Math.PI):.55;
@@ -316,14 +330,26 @@ internal sealed partial class CatWindow
                     ok=id==12 && right-left>=s.A.Width && roof>=s.Area.Top+s.A.Height && roof<s.Area.Bottom;
                     if(ok){
                         double k=Math.Min(1,ms/680.0);
-                        x=start+((left+right)/2-start)*k;
-                        f=top+(roof-top)*k;
-                        s.Follow(k<1?Pose.Hop:Pose.Loaf,x,f,ms,k);
+                        // Rise first, cross the edge above it, then settle vertically.
+                        double across=Math.Min(1,k/.82);
+                        double apex=Math.Max(s.Area.Top+s.A.Height,Math.Min(roof,top)-s.A.Height*.29);
+                        double rise=Math.Min(1,k/.69),down=Math.Max(0,(k-.69)/.31);
+                        x=start+((left+right)/2-start)*across*across*(3-2*across);
+                        f=apex+(top-apex)*(1-rise)*(1-rise)+(roof-apex)*down*down;
+                        if(!attached)perchDirection=(left+right)/2>=start?1:-1;
+                        attached=true;
+                        s.A.RenderPose(k<1?Pose.Hop:Pose.Loaf,perchDirection,ms,k,x,x,f,f,s.Area);
                         if(k==1)s.A.timer.Interval=TimeSpan.FromMilliseconds(65);
                         return;
                     }
                 }
-                s.A.picture.Clip=null;s.A.timer.Interval=TimeSpan.FromMilliseconds(25);falling=true;since=ms;s.Total=3000+ms+1200;
+                if(!attached){
+                    rejected=true;
+                    s.Follow(Pose.Blink,start,top,ms,t);
+                    s.Total=Math.Min(s.Total,3000+ms+450);
+                    return;
+                }
+                s.A.picture.Clip=null;s.A.timer.Interval=TimeSpan.FromMilliseconds(25);falling=true;since=Math.Min(ms,duration);s.Total=3000+since+1200;
             }
             double drop=Clamp((ms-since)/620.0,0,1);
             s.Follow(drop<1?Pose.Hang:Pose.Land,x,f+(s.Area.Bottom-f)*drop*drop,ms,drop<1?drop:Clamp((ms-since-620)/580.0,0,1));
@@ -445,7 +471,10 @@ internal sealed partial class CatWindow
                 if(turns>=3){when=ms;s.Total=Math.Min(12000,ms+3300);}
             }
             double k=when<0?0:Clamp((ms-when)/1350.0,0,1);
-            if(when>=0){
+            if(when<0){
+                s.Follow(Pose.Watch,a,s.Floor,ms,t);
+                s.B.RenderPose(Pose.Watch,-s.Direction,ms,t,b,b,s.Floor,s.Floor,s.Area);
+            }else{
                 s.Follow(k<1?Pose.Run:Pose.Taste,a+(left-a)*k,s.Floor,ms,k);
                 s.B.RenderPose(k<1?Pose.Run:Pose.Taste,-s.Direction,ms,k,b,right,s.Floor,s.Floor,s.Area);
             }

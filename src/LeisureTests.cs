@@ -4,6 +4,69 @@ using System.Windows.Interop;
 
 internal sealed partial class CatWindow
 {
+    private bool CheckSoftDrag(){
+        foreach(double scale in new[]{.85,1,1.15}){
+            SetSize(scale);
+            foreach(int active in new[]{0,1}){
+                prefs.Put("leisure.2",active);
+                dragStart=new Point();Lift();
+                double old=0,peak=0;
+                foreach(int direction in new[]{1,-1,0}){
+                    for(int i=0;i<24;i++){
+                        swingX=Left-direction*45;Advance();
+                        var m=picture.RenderTransform.Value;
+                        double angle=Math.Atan2(m.M12,m.M11)*180/Math.PI;
+                        peak=Math.Max(peak,Math.Abs(angle));
+                        if(Math.Abs(angle-old)>.651 || Math.Abs(angle)>3.501)return false;
+                        old=angle;
+                    }
+                }
+                if(Math.Abs(old)>.01 || (active==1?peak<1:peak>.01))return false;
+                EndDrag();CancelScene();
+                if(isDragging || dragStart.HasValue || picture.RenderTransform.Value.M12!=0)return false;
+            }
+        }
+        prefs.Put("leisure.2",0);SetSize(1);return true;
+    }
+    private bool CheckLanding(){
+        var area=WorkArea();
+        var w=new Window{Width=350,Height=180,ShowActivated=false,ShowInTaskbar=false,Opacity=0,
+            WindowStyle=WindowStyle.None,Left=area.Left+(area.Width-350)/2,Top=area.Top+235};
+        try{
+            w.Show();
+            foreach(double scale in new[]{.85,1,1.15})
+            foreach(int dir in new[]{-1,1}){
+                SetSize(scale);Left=dir>0?area.Left:area.Right-Width;Top=area.Bottom-Height;
+                PlayFun(12);var s=story;s.TestWindow=new WindowInteropHelper(w).Handle;
+                double target=w.Left+w.Width/2;
+                s.Draw(3612);
+                if(Math.Abs(CenterX-target)>3 || Top+Height>w.Top-8)return false;
+                s.Draw(3680);
+                if(Math.Abs(CenterX-target)>3 || Math.Abs(Top+Height-w.Top-Height*.032)>3)return false;
+                double face=picture.RenderTransform.Value.M11;
+                foreach(int dx in new[]{-35,0,70,0,-35}){
+                    w.Left+=dx;s.Draw(4200);
+                    if(Math.Abs(CenterX-w.Left-w.Width/2)>3 || face!=picture.RenderTransform.Value.M11)return false;
+                }
+                if(dir>0){
+                    w.Hide();s.Draw(4500);s.Draw(5300);
+                    if(Math.Abs(Top+Height-area.Bottom)>2)return false;
+                    CancelScene();w.Show();
+                }else{
+                    double y=Top;CancelScene();
+                    if(Math.Abs(Top-y)>1)return false;
+                    PlayFun(12);story.TestWindow=new WindowInteropHelper(w).Handle;
+                    story.Draw(4000);story.Draw(story.Total);
+                    if(Math.Abs(Top+Height-area.Bottom)>2)return false;
+                    story.Finish(true);
+                }
+            }
+            SetSize(1);Top=area.Top+100;double before=Top;w.Top=area.Top;
+            PlayFun(12);story.TestWindow=new WindowInteropHelper(w).Handle;
+            story.Draw(3025);story.Draw(story.Total);
+            return Math.Abs(Top-before)<2;
+        }finally{w.Close();CancelScene();SetSize(1);}
+    }
     public bool CheckLeisure(CatWindow c){
         int count=Application.Current.Windows.Count;
         if(!Night(23) || !Night(6) || Night(7) || Night(22))return false;
@@ -16,9 +79,8 @@ internal sealed partial class CatWindow
         c.prefs.Put("leisure.0",1);
         for(int i=0;i<5;i++)if(c.Gesture(new Point(i%2==0?300:100,50),false)!=(i==4?25:-1))return false;
         c.prefs.Put("leisure.0",0);c.prefs.Put("leisure.1",0);
-        c.prefs.Put("leisure.2",1);c.Lift();c.Swing(100);
-        if(c.picture.RenderTransform.Value.M12==0)return false;
-        c.Land();c.CancelScene();c.prefs.Put("leisure.2",0);
+        if(!CheckSoftDrag() || !c.CheckSoftDrag())return false;
+        if(!CheckLanding() || !c.CheckLanding())return false;
         var area=WorkArea();
         for(int j=0;j<3;j++){
             c.ShowFurniture(j);

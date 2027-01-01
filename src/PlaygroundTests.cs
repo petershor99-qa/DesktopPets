@@ -20,7 +20,9 @@ internal sealed partial class CatWindow
             s.TestPointer=new Point(here+(i%2==0?90:-90),Top);
             s.Draw(i*100);
         }
+        int drawn=FramesShown,otherDrawn=c.FramesShown;
         s.Draw(2600);
+        if(FramesShown!=drawn+1 || c.FramesShown!=otherDrawn+1)return false;
         if(s.First==null || s.Second==null || !s.First.ClickThrough || !s.Second.ClickThrough)return false;
         CancelScene();
         PlayFun(0);
@@ -67,6 +69,9 @@ internal sealed partial class CatWindow
                 foreach(var step in s.Steps){
                     s.Draw(at+step.Duration/2);
                     if(!s.LayerSafe || (s.First!=null && !s.First.ClickThrough) ||
+                        (s.Second!=null && !s.Second.ClickThrough) ||
+                        (s.B!=null && (s.B.Left<bounds.Left-1 || s.B.Top<bounds.Top-1 ||
+                            s.B.Left+s.B.Width>bounds.Right+1 || s.B.Top+s.B.Height>bounds.Bottom+1)) ||
                         s.A.Left<bounds.Left-1 || s.A.Top<bounds.Top-1 ||
                         s.A.Left+s.A.Width>bounds.Right+1 || s.A.Top+s.A.Height>bounds.Bottom+1)return false;
                     at+=step.Duration;

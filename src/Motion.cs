@@ -72,6 +72,7 @@ internal sealed partial class CatWindow
         private readonly Stopwatch clock = new Stopwatch();
         public bool SleepAfter, Royal, Petting;
         public Action OnFinish;
+        public bool KeepHeightOnCancel;
         public int Total;
         public Story(CatWindow a, CatWindow b, int direction)
         {
@@ -128,7 +129,7 @@ internal sealed partial class CatWindow
                 {
                     double t = (double)elapsed / c.Duration;
                     if(!Direct) A.RenderPose(c.A, Direction, elapsed, t, x, c.X, f, c.FloorA, Area);
-                    if (B != null) B.RenderPose(c.B, -Direction, elapsed, t, y, c.Y, g, c.FloorB, Area);
+                    if (!Direct && B != null) B.RenderPose(c.B, -Direction, elapsed, t, y, c.Y, g, c.FloorB, Area);
                     DrawObjects(step, elapsed, t);
                     ExtraFx(this,c,elapsed,t);
                     return;
@@ -150,7 +151,7 @@ internal sealed partial class CatWindow
         }
         private void Release(CatWindow cat, bool completed)
         {
-            if (!completed)
+            if (!completed && !KeepHeightOnCancel)
             {
                 // A cancelled leap should not leave either cat hanging in mid-air.
                 cat.Top = Clamp(Floor-cat.Height, Area.Top, Area.Bottom-cat.Height);

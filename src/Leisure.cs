@@ -112,12 +112,18 @@ internal sealed partial class CatWindow
             }));
         }
     }
+    private double swingAngle, swingX;
     private void Swing(double dx){
         if(!Enabled(2) || paused)return;
-        var m=Matrix.Identity;m.Scale(1.25,1.25);
-        m.Rotate(Clamp(-dx*.55,-19,19)+4*Math.Sin(Environment.TickCount*.016));
+        // Sample once per animation frame, independently of the mouse polling rate.
+        double target=Clamp(-dx*.14,-3.5,3.5);
+        swingAngle+=Clamp((target-swingAngle)*.24,-.65,.65);
+        if(Math.Abs(swingAngle)<.03)swingAngle=0;
+        var m=Matrix.Identity;
+        m.Scale(1.25,1.25);
+        m.Rotate(swingAngle);
         m.Translate(0,Height/208*12);
-        picture.RenderTransform=new MatrixTransform(m);
+        if(picture.RenderTransform.Value!=m)picture.RenderTransform=new MatrixTransform(m);
     }
 
     private static void Comedy(Story s,int id,double l,double r)

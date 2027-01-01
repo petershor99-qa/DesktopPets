@@ -194,7 +194,6 @@ internal sealed partial class CatWindow : Window
                 Math.Abs(movement.X) < SystemParameters.MinimumHorizontalDragDistance &&
                 Math.Abs(movement.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             if (!isDragging) Lift();
-            Swing(dragWindowStart.X+movement.X-Left);
             Left = dragWindowStart.X + movement.X;
             Top = dragWindowStart.Y + movement.Y;
         };
@@ -879,7 +878,10 @@ internal sealed partial class CatWindow : Window
 
     private void Advance()
     {
-        if (dragStart.HasValue) return;
+        if (dragStart.HasValue){
+            if(isDragging){Swing(Left-swingX);swingX=Left;}
+            return;
+        }
         if (story != null) { story.Tick(this); return; }
         bool sceneActive = meetingUntil != DateTime.MinValue;
         if (sceneActive && DateTime.UtcNow >= meetingUntil && !dragStart.HasValue)
