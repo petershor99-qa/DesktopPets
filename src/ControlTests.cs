@@ -150,6 +150,18 @@ internal sealed partial class CatWindow
             w.Opacity=0;w.ShowInTaskbar=false;w.ShowActivated=false;w.Show();w.UpdateLayout();OpenSettings();w.UpdateLayout();w.Close();
             // Exercise the same shared settings and mode transitions as Install().
             prefs=other.prefs=test;
+            test.Put("fx.0",0);test.Put("fx.2",1);test.Put("mode",1);
+            test.Put("swingLevel",2);test.Put("leisure.3",0);test.Put("leisure.4",1);test.Put("leisure.5",1);
+            test.Put("room.1",1);test.Put("roomX.1",4567);test.Put("likes.21",8);
+            if(!test.Save())return false;
+            var saved=new Options(file);
+            if(saved.Get("swingLevel",1,2)!=2 || saved.Get("leisure.3",1,1)!=0 || saved.Get("leisure.4")!=1 || saved.Get("leisure.5")!=1 ||
+                saved.Get("room.1")!=1 || saved.Get("roomX.1",0,10000)!=4567 || saved.Get("likes.21")!=8)return false;
+            if(saved.Get("fx.0",1,1)!=0 || saved.Get("fx.2",0,1)!=1 || saved.Get("mode",0,3)!=1)return false;
+            PlayFun(4);
+            if(story==null || Mode!=1)return false;
+            other.ChangeMode(1);
+            if(story!=null || Mode!=1 || Application.Current.Windows.Count!=windows)return false;
             if(!CheckTemporaryPause(other,file) || !CheckFullscreen(other,file,windows))return false;
             other.ChangeMode(2);
             if(!paused || timer.IsEnabled)return false;

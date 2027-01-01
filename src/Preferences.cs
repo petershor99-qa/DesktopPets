@@ -76,7 +76,7 @@ internal sealed partial class CatWindow
     private int Activity {get{return prefs.Get(Key("activity"),1,2);}}
     private double MeetingDelay { get {return Meetings==1?2.5:Meetings==3?.5:1;} }
     private int Meetings {get{return prefs.Get("frequency",2,3);}}
-    private int Mode {get{return prefs.Get("mode",0,3);}}
+    private int Mode {get{return prefs.Get("mode",real?1:0,3);}}
     // Keep existing settings compatible: 0 = off, 1 = pause (default), 2 = hide.
     private int FullscreenMode {get{return prefs.Get("fullscreen",1,2);}}
     private bool paused,hidden,preview;
@@ -113,6 +113,7 @@ internal sealed partial class CatWindow
         foreach(var c in new[]{this,OtherCat})
         {
             c.SetSize(.85+.15*prefs.Get(c.Key("size"),1,2));
+            c.Rest();
             c.Topmost=prefs.Get(c.Key("pin"),1,1)>0;
             c.Opacity=Math.Max(.25,prefs.Get(c.Key("opacity"),100)/100.0);
         }
@@ -185,6 +186,7 @@ internal sealed partial class CatWindow
             if(stop)c.timer.Stop();else c.timer.Start();
             if(hide)c.Hide();else if(!c.IsVisible)c.Show();
         }
+        RoomVisibility(stop);ConfigureSensors();
     }
     [StructLayout(LayoutKind.Sequential)]
     private struct Bounds {public int L,T,R,B;}

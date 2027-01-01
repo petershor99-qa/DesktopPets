@@ -6,21 +6,36 @@ using System.Windows.Input;
 
 internal sealed partial class CatWindow
 {
+    private static TextBlock Hint(string text){
+        var hint=LabelFor(text,13,false,"615C76");
+        hint.Margin=new Thickness(0,0,0,9);
+        return hint;
+    }
+    private static readonly string[] FxHelp={
+        "Несколько раз проведите указателем по голове кошки без нажатия кнопок.",
+        "Продолжайте гладить голову из стороны в сторону. После шести смен направления появятся молнии.",
+        "Отпечатки видны в отдельных сценах с бегом. Попробуйте отправить кошку на любимое место.",
+        "В отдельных сценах под кошкой появляется тень, а при приземлении — облачко пыли. Попробуйте отправить её на лежанку."
+    };
     private Border Profile()
     {
         var p=new StackPanel{Width=379};
         p.Children.Add(Portrait());
         p.Children.Add(LabelFor("Активность",14,true));
         p.Children.Add(SelectFrom(new[]{"Спокойная","Обычная","Энергичная"},Activity,v=>Store(Key("activity"),v)));
+        p.Children.Add(Hint("В обычном режиме активная кошка меньше отдыхает между действиями."));
         p.Children.Add(LabelFor("Характер",14,true));
         p.Children.Add(SelectFrom(new[]{"Родной","Игривый","Ласковый"},prefs.Get(Key("temper"),0,2),v=>Store(Key("temper"),v)));
+        p.Children.Add(Hint(isMouse?"«Родной» сохраняет привычки Мышоньки. С игривым характером она чаще зовёт играть, с ласковым просит её погладить.":"«Родной» сохраняет привычки Шышоньки. С игривым характером она чаще играет, с ласковым мнёт лапками плед."));
         p.Children.Add(LabelFor("Размер",14,true));
         p.Children.Add(SelectFrom(new[]{"Маленький","Обычный","Большой"},prefs.Get(Key("size"),1,2),v=>{
             SetSize(.85+.15*v);Store(Key("size"),v);
         }));
         SliderRow(p,"Следить за курсором",Key("gaze"),0,100,30,n=>gazeCredit=0);
+        p.Children.Add(Hint("Доля пауз, в которые кошка следит за мышью. При 30% это 3 паузы из 10."));
         SliderRow(p,"Непрозрачность",Key("opacity"),25,100,100,n=>Opacity=n/100.0);
-        p.Children.Add(Toggle("Поверх окон",Topmost,v=>{Topmost=v;Store(Key("pin"),v?1:0);}));
+        p.Children.Add(Toggle("Поверх окон",Topmost,v=>{Topmost=v;Leader.RoomVisibility(paused);Store(Key("pin"),v?1:0);}));
+        p.Children.Add(Hint("Оставляет кошку перед окнами программ. Для игр и видео есть отдельная настройка ниже."));
         return Card(p);
     }
     private WrapPanel SettingsView()
@@ -30,18 +45,21 @@ internal sealed partial class CatWindow
         var p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("Совместные игры",16,true));
         p.Children.Add(SelectFrom(new[]{"Только вручную","Редко","Обычно","Часто"},Meetings,v=>Store("frequency",v)));
+        p.Children.Add(Hint("Как часто кошки сами начинают совместные сценки. Вручную их можно запустить через меню кошки."));
         p.Children.Add(LabelFor("В полноэкранных приложениях",14,true));
         p.Children.Add(SelectFrom(new[]{"Без изменений","Пауза","Скрыть"},FullscreenMode,v=>{
             Store("fullscreen",v);RefreshMode();
         }));
-        p.Children.Add(LabelFor("После выхода из полноэкранного режима кошки вернутся к выбранному режиму.",12));
+        p.Children.Add(LabelFor("Пауза оставляет кошек на экране без движения. «Скрыть» убирает их до выхода из игры или видео.",12));
         var startup=Toggle("Запускать при входе в Windows",Startup(null),v=>{});
         startup.Click+=delegate {startup.IsChecked=Startup(startup.IsChecked==true);};
         p.Children.Add(startup);
         p.Children.Add(Toggle("Мурчание Шышоньки · звуковой эффект",prefs.Get("purr",0,1)>0,v=>Store("purr",v?1:0)));
+        p.Children.Add(Hint("Звук в сцене «Верхом и с урчанием». Откройте её через правый клик по кошке → Дома."));
         view.Children.Add(Card(p));
         p=new StackPanel{Width=379};
         p.Children.Add(LabelFor("Режим рабочего стола",16,true));
+        p.Children.Add(Hint("В тихом режиме кошки больше отдыхают. Пауза останавливает движение. «Скрыть» убирает кошек с экрана, вернуть их можно через значок в трее."));
         var pause=LabelFor("",12);
         Action updatePause=null;
         Action<int> markMode;
@@ -52,7 +70,7 @@ internal sealed partial class CatWindow
             if(shownMode!=Mode){shownMode=Mode;markMode(shownMode);}
             pause.Text=quietUntil>DateTime.UtcNow
                 ? "Временная пауза до "+quietUntil.ToLocalTime().ToString("HH:mm")+"."
-                : "Через 30 минут вернётся выбранный режим.";
+                : "Кнопка ставит обеих кошек на паузу, а через полчаса возвращает выбранный режим.";
         };
         p.Children.Add(ButtonFor("Не беспокоить · 30 минут",delegate {ChangeMode(4);updatePause();}));
         p.Children.Add(pause);
@@ -60,7 +78,24 @@ internal sealed partial class CatWindow
         p.Loaded+=delegate {updatePause();presence.Tick+=updatePauseOnTick;};
         p.Unloaded+=delegate {presence.Tick-=updatePauseOnTick;};
         p.Children.Add(ButtonFor("Вернуть кошек на главный экран",delegate {ResetPlaces();OpenSettings();}));
-        p.Children.Add(LabelFor("Тихий режим убирает беготню. Пауза останавливает движение. Вернуть кошек можно через трей.",12));
+        p.Children.Add(Hint("Если кошки потерялись за краем экрана, кнопка вернёт их в левый нижний угол."));
+        view.Children.Add(Card(p));
+        p=new StackPanel{Width=379};
+        p.Children.Add(LabelFor("Эффекты",16,true));
+        p.Children.Add(Hint("Для ручного запуска нажмите правой кнопкой на кошку → Игры и эффекты."));
+        for(int i=0;i<FxNames.Length;i++){
+            int id=i;
+            p.Children.Add(Toggle(FxNames[id],Fx(id),v=>Store("fx."+id,v?1:0)));
+            p.Children.Add(Hint(FxHelp[id]));
+        }
+        p.Children.Add(LabelFor("Как играть",16,true));
+        p.Children.Add(Hint("Подоконник. За 3 секунды щёлкните по окну с местом над верхней кромкой. Для пряток и лазания оставьте место сбоку."));
+        p.Children.Add(Hint("Пенальти. За 2 секунды наведите красное кольцо на угол ворот. Удар произойдёт сам."));
+        p.Children.Add(Hint("Мебель. В меню кошки выберите предмет → Показать. Команда «Переставить мышью» действует на одно перемещение."));
+        p.Children.Add(Hint("Любимое место. Перетащите кошку, затем в «Игры и эффекты» выберите «Запомнить любимое место». Для каждой кошки точка своя."));
+        view.Children.Add(Card(p));
+        p=new StackPanel{Width=379};
+        AddLeisureSettings(p);
         view.Children.Add(Card(p));return view;
     }
     private StackPanel StatsView()
