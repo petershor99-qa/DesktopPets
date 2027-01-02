@@ -1,7 +1,9 @@
 using System;
+#if !MAC_DESKTOP
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
+#endif
 
 internal sealed partial class CatWindow
 {

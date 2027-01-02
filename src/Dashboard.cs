@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+#if !MAC_DESKTOP
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -41,8 +43,12 @@ internal sealed partial class CatWindow
             else if(page==0)content=Dashboard(go,w);
             else content=OptionsPage(page,w,go,sample);
             scroll.Content=content;scroll.ScrollToTop();
+#if !MAC_DESKTOP
             if(SystemParameters.ClientAreaAnimation)content.BeginAnimation(UIElement.OpacityProperty,
                 new DoubleAnimation(.55,1,TimeSpan.FromMilliseconds(150)));
+#else
+            FadeIn(content);
+#endif
         };
         for(int j=0;j<Pages.Length;j++){
             int page=j;
@@ -84,7 +90,13 @@ internal sealed partial class CatWindow
         for(int i=0;i<titles.Length;i++){
             int n=i;
             var button=ButtonFor(titles[n],delegate {if(n==5){go(1);return;}Preset(n);go(0);},CurrentPreset()==n);
-            button.ToolTip=tips[i];choices.Children.Add(button);
+
+#if MAC_DESKTOP
+            ToolTip.SetTip(button,tips[i]);
+#else
+            button.ToolTip=tips[i];
+#endif
+            choices.Children.Add(button);
         }
         modes.Children.Add(choices);
         modes.Children.Add(Hint(Mode>=2 || paused?"Кошки на паузе или скрыты.":tips[CurrentPreset()]));
@@ -99,7 +111,7 @@ internal sealed partial class CatWindow
         root.Children.Add(LabelFor("Поиск по настройкам и сценам",16,true));root.Children.Add(new Border{Child=lookup,CornerRadius=new CornerRadius(14),Padding=new Thickness(10,2,10,2),Background=ColorOf("FFFFFF"),Margin=new Thickness(0,0,14,12)});
         var matches=new WrapPanel();root.Children.Add(matches);
         lookup.TextChanged+=delegate {
-            matches.Children.Clear();string q=lookup.Text.Trim();if(q=="")return;
+            matches.Children.Clear();string q=(lookup.Text??"").Trim();if(q=="")return;
             for(int i=1;i<Pages.Length;i++){
                 int n=i;
                 if((Pages[i]+" "+SearchTerms(i)).IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0)
@@ -143,7 +155,7 @@ internal sealed partial class CatWindow
         var p=new StackPanel{Width=379};
         if(page==7){
             p.Children.Add(LabelFor("Оформление",17,true));
-            p.Children.Add(SelectFrom(new[]{"Как в Windows","Светлое","Тёмное"},prefs.Get("theme",0,2),v=>{
+            p.Children.Add(SelectFrom(new[]{"Как в системе","Светлое","Тёмное"},prefs.Get("theme",0,2),v=>{
                 Store("theme",v);w.Close();OpenPanel();
             }));
             p.Children.Add(LabelFor("Перенос настроек",17,true));

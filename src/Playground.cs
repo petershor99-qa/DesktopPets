@@ -1,9 +1,11 @@
 using System;
+using System.Runtime.InteropServices;
+#if !MAC_DESKTOP
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Interop;
-using System.Runtime.InteropServices;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -66,6 +68,9 @@ internal sealed partial class CatWindow
                     y-h/2-Clamp(y-h/2,Area.Top,Area.Bottom-h)));
                 draw(g);g.Pop();g.Pop();
             }
+#if MAC_DESKTOP
+            ((Image)layer.Content).InvalidateVisual();
+#endif
             layer.Place(Area,x,y,0,1);
         }
         public bool LayerSafe {get{return layer==null || layer.ClickThrough;}}
@@ -262,7 +267,11 @@ internal sealed partial class CatWindow
                 if(i==0)g.DrawEllipse(null,new Pen(Brushes.OrangeRed,3),new Point(195+aim,178),13,13);
                 else if(i==2){
                     var label=new FormattedText(save?"СЕЙВ!":"ГОЛ!",System.Globalization.CultureInfo.InvariantCulture,
-                        FlowDirection.LeftToRight,new Typeface("Segoe UI Black"),21,Brushes.White,VisualTreeHelper.GetDpi(s.A).PixelsPerDip);
+                        FlowDirection.LeftToRight,new Typeface("Segoe UI Black"),21,Brushes.White
+#if !MAC_DESKTOP
+                        ,VisualTreeHelper.GetDpi(s.A).PixelsPerDip
+#endif
+                    );
                     g.DrawRoundedRectangle(save?Brushes.DarkSlateBlue:Brushes.SeaGreen,null,new Rect(143,2,104,32),12,12);
                     g.DrawText(label,new Point(195-label.Width/2,3));
                 }
@@ -271,10 +280,12 @@ internal sealed partial class CatWindow
         };
     }
     private static readonly uint OwnPid=(uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+#if !MAC_DESKTOP
     [DllImport("user32.dll")]private static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")]private static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
     [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")]
-    private static extern int FrameBounds(IntPtr h,int attribute,out Bounds rect,int size);
+    private static extern int FrameBounds(IntPtr h,int attribute,out WindowBoundsInfo rect,int size);
+#endif
     private static void Perch(Story s,int id)
     {
         s.KeepHeightOnCancel=true;
@@ -290,20 +301,29 @@ internal sealed partial class CatWindow
             if(i==0){s.Follow(Pose.Up,start,top,ms,t);return;}
             if(rejected)return;
             if(window==IntPtr.Zero && !falling)window=s.A.real?GetForegroundWindow():s.TestWindow;
-            Bounds rect=new Bounds();uint pid;
+            WindowBoundsInfo rect=new WindowBoundsInfo();
             if(!falling){
+#if !MAC_DESKTOP
+                uint pid;
                 bool ok=ms<duration && window!=IntPtr.Zero && window!=GetShellWindow() && IsWindowVisible(window) &&
                     !IsIconic(window) && GetWindowThreadProcessId(window,out pid)!=0 &&
                     (pid!=OwnPid || !s.A.real) && GetWindowRect(window,out rect);
+#else
+                bool ok=ms<duration && WindowBounds(window,out rect);
+#endif
                 if(ok){
+#if !MAC_DESKTOP
                     // DWM omits the invisible resize margins. Convert once, without the
                     // moving cat's window origin or its fractional pixel rounding.
-                    Bounds frame;
-                    if(FrameBounds(window,9,out frame,Marshal.SizeOf(typeof(Bounds)))==0 &&
+                    WindowBoundsInfo frame;
+                    if(FrameBounds(window,9,out frame,Marshal.SizeOf(typeof(WindowBoundsInfo)))==0 &&
                         frame.L<frame.R && frame.T<frame.B)rect=frame;
                     var transform=PresentationSource.FromVisual(s.A).CompositionTarget.TransformFromDevice;
                     var p=transform.Transform(new Point(rect.L,rect.T));
                     var q=transform.Transform(new Point(rect.R,rect.B));
+#else
+                    var p=new Point(rect.L,rect.T);var q=new Point(rect.R,rect.B);
+#endif
                     double left=Math.Max(s.Area.Left,p.X),right=Math.Min(s.Area.Right,q.X);
                     double roof=p.Y+s.A.Height*.032;
                     if(id!=12 && right-left>60){

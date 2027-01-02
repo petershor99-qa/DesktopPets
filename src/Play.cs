@@ -1,6 +1,9 @@
 using System;
+#if !MAC_DESKTOP
+using DesktopCursor = System.Windows.Forms.Cursor;
 using System.Windows;
 using System.Windows.Input;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -74,7 +77,7 @@ internal sealed partial class CatWindow
         }
         private Point Pointer()
         {
-            var p=System.Windows.Forms.Cursor.Position;
+            var p=DesktopCursor.Position;
             var pt=A.PointFromScreen(new Point(p.X,p.Y));
             return new Point(Clamp(A.Left+pt.X,Area.Left+22,Area.Right-22),Clamp(A.Top+pt.Y,Area.Top+22,Area.Bottom-22));
         }

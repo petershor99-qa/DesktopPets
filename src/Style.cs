@@ -1,4 +1,5 @@
 using System;
+#if !MAC_DESKTOP
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -7,8 +8,10 @@ using System.Windows.Media;
 using System.Windows.Markup;
 using System.Windows.Shapes;
 
+#endif
 internal sealed partial class CatWindow
 {
+#if !MAC_DESKTOP
     private static ControlTemplate MakeTemplate(string target,string markup)
     {
         return (ControlTemplate)XamlReader.Parse(("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='"+target+"'>"+markup+"</ControlTemplate>"));
@@ -49,6 +52,7 @@ internal sealed partial class CatWindow
           <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bg' Property='Background' Value='#206852CA'/></Trigger>
           <Trigger Property='IsSelected' Value='True'><Setter TargetName='bg' Property='Background' Value='#EDE8FF'/><Setter Property='Foreground' Value='#563BB8'/><Setter Property='FontWeight' Value='SemiBold'/></Trigger>
         </ControlTemplate.Triggers>");
+#endif
     private static bool dark;
     private static Brush ColorOf(string hex){
         if(dark){
@@ -64,7 +68,11 @@ internal sealed partial class CatWindow
             default:hex="D5CBF5";break;
             }
         }else if(hex=="F6F5FB")hex="FAF7F1";
+#if MAC_DESKTOP
+        return new SolidColorBrush(Color.Parse("#"+hex));}
+#else
         return (Brush)new BrushConverter().ConvertFromString("#"+hex);}
+#endif
     private static TextBlock LabelFor(string title,double size=14,bool bold=false,string color="292640")
     {
         return new TextBlock{Text=title,FontSize=size,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
@@ -72,7 +80,13 @@ internal sealed partial class CatWindow
     }
     private static Button ButtonFor(string title,Action click,bool primary=false)
     {
-        var b=new Button{Content=title,Template=SoftButton,FontWeight=FontWeights.SemiBold,Background=ColorOf(primary?"6448C6":"F0EDFD"),
+        var b=new Button{Content=title,
+#if !MAC_DESKTOP
+            Template=SoftButton,
+#else
+            CornerRadius=new CornerRadius(10),HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Center,
+#endif
+            FontWeight=FontWeights.SemiBold,Background=ColorOf(primary?"6448C6":"F0EDFD"),
             Foreground=primary?Brushes.White:ColorOf("543EA8"),Padding=new Thickness(14,10,14,10),
             Margin=new Thickness(0,4,7,4),Cursor=Cursors.Hand};
         b.Click+=delegate {click();};return b;
@@ -106,7 +120,11 @@ internal sealed partial class CatWindow
     }
     private static CheckBox Toggle(string title,bool initial,Action<bool> apply)
     {
-        var c=new CheckBox{Foreground=ColorOf("292640"),Content=title,Template=Switch,Cursor=Cursors.Hand,IsChecked=initial,Margin=new Thickness(0,6,0,6)};
+        var c=new CheckBox{Foreground=ColorOf("292640"),Content=title,
+#if !MAC_DESKTOP
+            Template=Switch,
+#endif
+            Cursor=Cursors.Hand,IsChecked=initial,Margin=new Thickness(0,6,0,6)};
         c.Click+=delegate {apply(c.IsChecked==true);};return c;
     }
     private static Border Card(UIElement content,string color="FFFFFF")
@@ -133,8 +151,12 @@ internal sealed partial class CatWindow
         var row=new DockPanel();
         var caption=LabelFor(prefs.Get(key,fallback)+"%",14,true,"6548C4");
         DockPanel.SetDock(caption,Dock.Right);row.Children.Add(caption);row.Children.Add(LabelFor(title));
-        var slider=new Slider{Minimum=min,Maximum=max,TickFrequency=5,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,
-            Template=RangeBar,Cursor=Cursors.Hand,Value=prefs.Get(key,fallback),Margin=new Thickness(0,0,0,5)};
+        var slider=new Slider{Minimum=min,Maximum=max,TickFrequency=5,IsSnapToTickEnabled=true,
+
+#if !MAC_DESKTOP
+            IsMoveToPointEnabled=true,Template=RangeBar,
+#endif
+            Cursor=Cursors.Hand,Value=prefs.Get(key,fallback),Margin=new Thickness(0,0,0,5)};
         slider.ValueChanged+=delegate {int n=(int)slider.Value;caption.Text=n+"%";prefs.Put(key,n);apply(n);};
         p.Children.Add(row);p.Children.Add(slider);
     }

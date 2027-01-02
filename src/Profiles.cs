@@ -1,8 +1,10 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+#if !MAC_DESKTOP
 using System.Windows;
 using Microsoft.Win32;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -57,6 +59,7 @@ internal sealed partial class CatWindow
         }
         SaveNow();RefreshMode();ConfigureSensors();RoomVisibility(paused);
     }
+#if !MAC_DESKTOP
     private void Transfer(bool import,Window owner){
         try{
             FileDialog dialog=import?(FileDialog)new OpenFileDialog():new SaveFileDialog{FileName="DesktopPets.txt"};
@@ -76,6 +79,7 @@ internal sealed partial class CatWindow
             MessageBox.Show(owner,"Проверьте доступ и формат локального файла DesktopPets (.txt, до 16 КБ).","DesktopPets");
         }
     }
+#endif
     private void SetCalmDefaults(){
         prefs.Put("mode",1);prefs.Put("rhythm",0);prefs.Put("frequency",1);
         prefs.Put("mouse.activity",0);prefs.Put("shishonka.activity",0);

@@ -1,9 +1,12 @@
 using System;
+using System.Runtime.InteropServices;
+#if !MAC_DESKTOP
+using DesktopCursor = System.Windows.Forms.Cursor;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using System.Runtime.InteropServices;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -25,7 +28,7 @@ internal sealed partial class CatWindow
     private void ConfigureSensors(){
         sensors.Stop();bursts=flips=sign=still=0;
         if(!real || paused || Muted || (!Enabled(0) && !Enabled(1)))return;
-        var pos=System.Windows.Forms.Cursor.Position;
+        var pos=DesktopCursor.Position;
         anchor=lastSample=new Point(pos.X,pos.Y);
         sensors.Start();
     }
@@ -35,7 +38,7 @@ internal sealed partial class CatWindow
             if(Muted || (!Available && !OtherCat.Available) || movingFurniture || NightRest || DateTime.UtcNow<nextReaction){
                 bursts=flips=sign=still=0;return;
             }
-            var p=System.Windows.Forms.Cursor.Position;
+            var p=DesktopCursor.Position;
             var info=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
             bool fresh=Enabled(1) && GetLastInputInfo(ref info) && inputTick!=info.Tick;
             inputTick=info.Tick;
@@ -53,7 +56,7 @@ internal sealed partial class CatWindow
     }
     // Only the time of the last input event is sampled. No keyboard hook or key values.
     private int Gesture(Point p,bool fresh){
-        bool stationary=(lastSample-p).Length<2;
+        bool stationary=Math.Pow(lastSample.X-p.X,2)+Math.Pow(lastSample.Y-p.Y,2)<4;
         lastSample=p;
         // Accumulate sustained activity while allowing short gaps between keystrokes.
         bursts=stationary?Math.Max(0,Math.Min(24,bursts+(fresh?2:-1))):0;

@@ -3,19 +3,24 @@ using System.IO;
 using System.Globalization;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Windows.Interop;
 using System.Threading;
+#if !MAC_DESKTOP
+using SystemTransform = System.Windows.Media.Transform;
+using DesktopCursor = System.Windows.Forms.Cursor;
+using System.Windows.Interop;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+#endif
 
 [assembly: System.Reflection.AssemblyVersion("2.4.0.0")]
 [assembly: System.Reflection.AssemblyInformationalVersion("2.4.0")]
 [assembly: System.Reflection.AssemblyTitle("Desktop Pets")]
 
+#if !MAC_DESKTOP
 internal static class DesktopPets
 {
     [STAThread]
@@ -77,6 +82,7 @@ internal static class DesktopPets
     }
 }
 
+#endif
 internal sealed partial class CatWindow : Window
 {
     public const int RunRight = 1;
@@ -116,7 +122,7 @@ internal sealed partial class CatWindow : Window
     private int restsUntilGaze;
     private int gazeSpacingIndex;
     private readonly Image picture;
-    private Transform runPoseTransform;
+    private SystemTransform runPoseTransform;
     private readonly DispatcherTimer timer = new DispatcherTimer();
     private readonly Random random = new Random(Guid.NewGuid().GetHashCode());
     private readonly Stopwatch runClock = new Stopwatch();
@@ -144,18 +150,27 @@ internal sealed partial class CatWindow : Window
             typeof(CatWindow).Assembly.GetManifestResourceInfo("mouse-wave-fixed.png") != null;
         if (!smoke)
         {
+#if MAC_DESKTOP
+            positionFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "Library", "Application Support", "DesktopPets", Path.GetFileNameWithoutExtension(resource) + ".position");
+#else
             positionFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "DesktopPets", Path.GetFileNameWithoutExtension(resource) + ".position");
+#endif
         }
         UpdateRunScale(1);
         Width = runPoseTransform == null ? PetWidth * 1.12 : PetWidth * 1.27;
         Height = PetHeight;
         Left = left;
         Top = top;
+#if !MAC_DESKTOP
         WindowStartupLocation = WindowStartupLocation.Manual;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
+#else
+        MakeOverlay();
+#endif
         Background = Brushes.Transparent;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -164,10 +179,15 @@ internal sealed partial class CatWindow : Window
         picture = new Image { Stretch = Stretch.Uniform, Cursor = Cursors.SizeAll };
         picture.Width = PetWidth;
         picture.HorizontalAlignment = HorizontalAlignment.Center;
+#if !MAC_DESKTOP
         picture.RenderTransformOrigin = new Point(0.5, 164.0 / 208);
         RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
+#else
+        picture.RenderTransformOrigin = new RelativePoint(.5,164.0/208,RelativeUnit.Relative);
+#endif
         Content = picture;
 
+#if !MAC_DESKTOP
         picture.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e)
         {
             ResetStrokes();
@@ -206,6 +226,9 @@ internal sealed partial class CatWindow : Window
         };
         picture.LostMouseCapture += delegate { EndDrag(); };
 
+#else
+        WireDrag();
+#endif
         var menu = new ContextMenu();
         var settings = new MenuItem {Header="Галерея и настройки…"};
         settings.Click+=delegate {Leader.OpenPanel();};
@@ -327,9 +350,14 @@ internal sealed partial class CatWindow : Window
     {
         if (dragStart.HasValue && isDragging) { Land(); SavePosition(positionFile); }
         dragStart = null;
+#if !MAC_DESKTOP
         if (picture.IsMouseCaptured) picture.ReleaseMouseCapture();
+#else
+        ReleasePointer();
+#endif
     }
 
+#if !MAC_DESKTOP
     private static BitmapSource[][] ReadPoses(string name, out BitmapSource[] gaze)
     {
         BitmapSource atlas;
@@ -401,6 +429,7 @@ internal sealed partial class CatWindow : Window
         return frames;
     }
 
+#endif
     private void ShowFrame()
     {
         picture.RenderTransform = IsRunning && runPoseTransform != null ? runPoseTransform : Transform.Identity;
@@ -487,8 +516,12 @@ internal sealed partial class CatWindow : Window
 
     private double RunEdge(int direction)
     {
+#if !MAC_DESKTOP
         var screen = System.Windows.Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle);
         var bounds = screen.WorkingArea;
+#else
+        var bounds=WorkArea();
+#endif
         return direction > 0
             ? Left + PointFromScreen(new Point(bounds.Right, bounds.Top)).X - Width
             : Left + PointFromScreen(new Point(bounds.Left, bounds.Top)).X;
@@ -857,6 +890,7 @@ internal sealed partial class CatWindow : Window
                 !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out y))
                 return;
 
+#if !MAC_DESKTOP
             foreach (var screen in System.Windows.Forms.Screen.AllScreens)
             {
                 if (!screen.Bounds.Contains(x, y)) continue;
@@ -872,6 +906,13 @@ internal sealed partial class CatWindow : Window
                 Top += target.Y;
                 return;
             }
+#else
+            foreach(var screen in Screens.All){
+                var area=ScreenArea(screen);
+                if(!area.Contains(new Point(x,y)))continue;
+                Left=Clamp(x,area.Left,area.Right-Width);Top=Clamp(y,area.Top,area.Bottom-Height);return;
+            }
+#endif
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
@@ -942,7 +983,7 @@ internal sealed partial class CatWindow : Window
     }
     private void AdvanceIdle()
     {
-        UpdateIdle(System.Windows.Forms.Cursor.Position, idleClock.ElapsedMilliseconds);
+        UpdateIdle(DesktopCursor.Position, idleClock.ElapsedMilliseconds);
     }
 
     private void UpdateIdle(System.Drawing.Point cursor, long now)
@@ -966,7 +1007,7 @@ internal sealed partial class CatWindow : Window
 
     private bool ShowGaze(Vector offset)
     {
-        if (row != 0 || dragStart.HasValue || gaze.Length == 0 || offset.LengthSquared < 144)
+        if (row != 0 || dragStart.HasValue || gaze.Length == 0 || offset.Length < 12)
             return false;
 
         double sector = Math.Atan2(offset.X, -offset.Y) * 16 / (2 * Math.PI);

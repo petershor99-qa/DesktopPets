@@ -1,10 +1,12 @@
 using System;
+using System.Runtime.InteropServices;
+#if !MAC_DESKTOP
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Runtime.InteropServices;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -79,6 +81,7 @@ internal sealed partial class CatWindow
         if(furniture[id]!=null){furniture[id].Close();furniture[id]=null;}
         if(enabled)ShowFurniture(id);
     }
+#if !MAC_DESKTOP
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int cx,int cy,uint flags);
     private void BehindCats(Prop item){
@@ -89,6 +92,11 @@ internal sealed partial class CatWindow
         var sibling=new WindowInteropHelper(Topmost?OtherCat:this).Handle;
         if(target!=IntPtr.Zero && sibling!=IntPtr.Zero)SetWindowPos(target,sibling,0,0,0,0,0x13);
     }
+#else
+    private void BehindCats(Prop item){
+        if(!movingFurniture && item.IsVisible)item.OrderBelow(Topmost?OtherCat:this);
+    }
+#endif
     private void ShowFurniture(int id){
         var area=WorkArea();
         var item=new Prop(Toy.Wish,this,movingFurniture);
@@ -113,7 +121,11 @@ internal sealed partial class CatWindow
         item.MouseLeftButtonUp+=delegate {item.ReleaseMouseCapture();};
         item.LostMouseCapture+=delegate {
             SaveFurniture(item,id,area);
+#if MAC_DESKTOP
+            Dispatcher.UIThread.Post(new Action(delegate {if(movingFurniture && furniture[id]==item)MoveMode(false);}));
+#else
             Dispatcher.BeginInvoke(new Action(delegate {if(movingFurniture && furniture[id]==item)MoveMode(false);}));
+#endif
         };
         item.MouseRightButtonUp+=delegate { MoveMode(false); };
     }
@@ -144,8 +156,10 @@ internal sealed partial class CatWindow
         for(int i=0;i<6;i++)s.Add(460,id==2?(i%2==0?Pose.Paw:Pose.Knead):Pose.Nap,Pose.Look,x,0,lift);
         s.SleepAfter=id!=2;
         Leader.BehindCats(item);
+#if !MAC_DESKTOP
         if(Topmost==item.Topmost)
             SetWindowPos(new WindowInteropHelper(item).Handle,new WindowInteropHelper(this).Handle,0,0,0,0,0x13);
+#endif
         s.Start();
     }
 }

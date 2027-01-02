@@ -1,9 +1,12 @@
 using System;
+using System.IO;
+#if !MAC_DESKTOP
+using DesktopCursor = System.Windows.Forms.Cursor;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using System.Media;
-using System.IO;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -70,7 +73,7 @@ internal sealed partial class CatWindow
         var s=new Story(this,null,isMouse?1:-1);
         s.Solo(isMouse?750:1050,Pose.Look,CenterX);
         s.Aim=delegate {
-            var cursor=System.Windows.Forms.Cursor.Position;
+            var cursor=DesktopCursor.Position;
             var local=PointFromScreen(new Point(cursor.X,cursor.Y));
             double x=preview?CenterX+(isMouse?100:-100):Clamp(Left+local.X,area.Left+Width/2,area.Right-Width/2);
             double floor=preview?Top+Height:Clamp(Top+local.Y+Height*.58,area.Top+Height,area.Bottom);

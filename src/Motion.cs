@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+#if !MAC_DESKTOP
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+#endif
 
 internal sealed partial class CatWindow
 {
     private static readonly BitmapSource[] life = LoadLife("life.png");
+#if !MAC_DESKTOP
     private static BitmapSource[] LoadLife(string file)
     {
         using (var stream = typeof(CatWindow).Assembly.GetManifestResourceStream(file))
@@ -34,6 +37,7 @@ internal sealed partial class CatWindow
         return new Rect(Left + local.X, Top + local.Y, end.X - local.X, end.Y - local.Y);
     }
 
+#endif
     private static double Clamp(double x, double lo, double hi) { return Math.Max(lo, Math.Min(hi, x)); }
     private void KeepInside()
     {
@@ -268,7 +272,11 @@ internal sealed partial class CatWindow
         else
         {
             // Life frames include 24 pixels of padding on either side. Keep the paw baseline fixed.
+#if !MAC_DESKTOP
             double scale = sprite.PixelWidth == 240 ? 1.25 : 1;
+#else
+            double scale=sprite.Size.Width==240?1.25:1;
+#endif
             var m = Matrix.Identity;
             m.Scale(flip*sx*scale, sy*scale);
             m.Rotate(tilt);

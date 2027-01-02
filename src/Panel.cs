@@ -1,8 +1,11 @@
 using System;
+#if !MAC_DESKTOP
+using SceneEllipse = System.Windows.Shapes.Ellipse;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Input;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -53,7 +56,7 @@ internal sealed partial class CatWindow
             Store("fullscreen",v);RefreshMode();
         }));
         p.Children.Add(LabelFor("Пауза оставляет кошек на экране без движения. «Скрыть» убирает их до выхода из игры или видео.",12));
-        var startup=Toggle("Запускать при входе в Windows",Startup(null),v=>{});
+        var startup=Toggle("Запускать при входе в систему",Startup(null),v=>{});
         startup.Click+=delegate {startup.IsChecked=Startup(startup.IsChecked==true);};
         p.Children.Add(startup);
         p.Children.Add(Toggle("Мурчание Шышоньки · звуковой эффект",prefs.Get("purr",0,1)>0,v=>Store("purr",v?1:0)));
@@ -140,12 +143,21 @@ internal sealed partial class CatWindow
     private Window CreatePanel()
     {
         int theme=prefs.Get("theme",0,2);
+#if !MAC_DESKTOP
         dark=theme==2 || theme==0 && Object.Equals(Microsoft.Win32.Registry.GetValue(
             @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1),0);
+#else
+        dark=theme==2 || theme==0 && MacHost.IsDark;
+#endif
         double scale=Math.Min(1,Math.Min((SystemParameters.WorkArea.Width-24)/1120,(SystemParameters.WorkArea.Height-52)/768));
-        var w=new Window{Title="DesktopPets   /   2.4.0",Width=1120*scale+16,Height=768*scale+39,
+        var w=new Window{Title="DesktopPets   /   "+typeof(CatWindow).Assembly.GetName().Version.ToString(3),Width=1120*scale+16,Height=768*scale+39,
             MinWidth=390,MinHeight=350,WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=ColorOf("F6F5FB"),
-            FontFamily=new FontFamily("Segoe UI"),FontSize=14};
+#if MAC_DESKTOP
+            RequestedThemeVariant=dark?Avalonia.Styling.ThemeVariant.Dark:Avalonia.Styling.ThemeVariant.Light,
+#else
+            FontFamily=new FontFamily("Segoe UI"),
+#endif
+            FontSize=14};
         var root=new DockPanel{Width=1098,Height=748,Background=ColorOf("F6F5FB")};
         w.Content=new Viewbox{Child=root,Stretch=Stretch.Uniform,Margin=new Thickness(10)};
         var nav=new StackPanel{Width=162};
@@ -153,7 +165,7 @@ internal sealed partial class CatWindow
         DockPanel.SetDock(rail,Dock.Left);root.Children.Add(rail);
         nav.Children.Add(new Image{Source=life[5],Height=103});
         nav.Children.Add(LabelFor("DesktopPets",23,true));
-        nav.Children.Add(Hint("2.4.0   /   Уютные будни"));
+        nav.Children.Add(Hint(typeof(CatWindow).Assembly.GetName().Version.ToString(3)+"   /   Уютные будни"));
         var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         root.Children.Add(scroll);
         var stage=new Stage();
@@ -176,9 +188,13 @@ internal sealed partial class CatWindow
         Action refresh=null,show=null;
         show=delegate {
             if(current==null)return;
-            stage.Visibility=Visibility.Visible;actions.IsEnabled=true;
+            stage.IsVisibleForDemo(true);actions.IsEnabled=true;
             int id=current.Id;
+#if !MAC_DESKTOP
             picker.Visibility=(id>=600 && id<700 || id>=708 && id<800)?Visibility.Collapsed:Visibility.Visible;
+#else
+            picker.IsVisible=!(id>=600 && id<700 || id>=708 && id<800);
+#endif
             title.Text=current.Name;
             stage.Play(chosen,id);
             controls.Children.Clear();
@@ -198,14 +214,18 @@ internal sealed partial class CatWindow
             foreach(var e in all)
             {
                 if(section==9?prefs.Get("star."+e.Id,0,1)==0:section>0 && section!=e.Category)continue;
-                if(e.Name.IndexOf(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase)<0)continue;
+                if(e.Name.IndexOf((search.Text??"").Trim(),StringComparison.CurrentCultureIgnoreCase)<0)continue;
                 if(e==current)selected=list.Items.Count;
                 string prefix=prefs.Get("star."+e.Id,0,1)>0?"♥  ":e.Manual?"":Weight(e.Id)==2?"★  ":Weight(e.Id)==0?"○  ":"";
-                list.Items.Add(new ListBoxItem{Content=prefix+e.Name,Template=ListRow,Cursor=Cursors.Hand,Tag=e,Padding=new Thickness(5,6,0,6)});
+                list.Items.Add(new ListBoxItem{Content=prefix+e.Name,
+#if !MAC_DESKTOP
+                    Template=ListRow,
+#endif
+                    Cursor=Cursors.Hand,Tag=e,Padding=new Thickness(5,6,0,6)});
             }
             filling=false;
             if(list.Items.Count>0){list.SelectedIndex=selected;list.ScrollIntoView(list.SelectedItem);}
-            else {current=null;title.Text="Ничего не найдено";stage.Stop();stage.Visibility=Visibility.Hidden;controls.Children.Clear();note.Text="";actions.IsEnabled=false;}
+            else {current=null;title.Text="Ничего не найдено";stage.Stop();stage.IsVisibleForDemo(false);controls.Children.Clear();note.Text="";actions.IsEnabled=false;}
         };
         list.SelectionChanged+=delegate {
             if(filling || list.SelectedItem==null)return;
@@ -234,9 +254,13 @@ internal sealed partial class CatWindow
         search.TextChanged+=delegate {refresh();};
         right.Children.Add(title);
         var sceneBox=new Grid();
-        sceneBox.Children.Add(new System.Windows.Shapes.Ellipse{Width=360,Height=20,Fill=ColorOf("D7CDF8"),VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,12)});
+        sceneBox.Children.Add(new SceneEllipse{Width=360,Height=20,Fill=ColorOf("D7CDF8"),VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,12)});
         sceneBox.Children.Add(stage);
+#if !MAC_DESKTOP
         right.Children.Add(new Border{Background=new LinearGradientBrush(Color.FromRgb(238,232,255),Color.FromRgb(225,217,253),90),CornerRadius=new CornerRadius(16),Child=sceneBox,Margin=new Thickness(0,8,0,14)});
+#else
+        right.Children.Add(new Border{Background=new SolidColorBrush(Color.Parse("#EDE7FF")),CornerRadius=new CornerRadius(16),Child=sceneBox,Margin=new Thickness(0,8,0,14)});
+#endif
         right.Children.Add(picker);
         picker.Children.Add(LabelFor("Кошка для одиночных действий",13));
         picker.Children.Add(SelectFrom(new[]{"Мышонька","Шышонька"},0,i=>{chosen=i==0?MouseCat:this;show();}));

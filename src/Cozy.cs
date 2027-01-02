@@ -1,7 +1,10 @@
 using System;
+#if !MAC_DESKTOP
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -21,6 +24,7 @@ internal sealed partial class CatWindow
         return OtherCat.Available && random.Next(2)==0?OtherCat:this;
     }
     private DateTime hoverSince,nextHover,nextCozy;
+#if !MAC_DESKTOP
     private ScaleTransform breath;
     private void UpdateBreathing(){
         if(story!=null || dragStart.HasValue || meetingUntil!=DateTime.MinValue || (row!=0 && row!=Sleep))return;
@@ -44,6 +48,7 @@ internal sealed partial class CatWindow
         if(picture.RenderTransform!=breath)picture.RenderTransform=breath;
     }
     private static bool mutedMotion {get{return !SystemParameters.ClientAreaAnimation;}}
+#endif
     private void CozyTick(){
         if(row==Sleep || (story!=null && story.Doze))prefs.Count(Key("sleepSeconds"));
         UpdateBreathing();
@@ -52,7 +57,7 @@ internal sealed partial class CatWindow
             hoverSince=DateTime.MinValue;return;
         }
         if(hoverSince==DateTime.MinValue)hoverSince=now;
-        var point=System.Windows.Input.Mouse.GetPosition(this);
+        var point=Mouse.GetPosition(this);
         if((now-hoverSince).TotalSeconds<2)return;
         if(point.Y<Height*.53 && prefs.Get("work",0,1)==0 && prefs.Get("trust",1,1)>0 && (now-hoverSince).TotalSeconds<4){
             Cozy(7);nextHover=now.AddSeconds(12);
@@ -137,6 +142,7 @@ internal sealed partial class CatWindow
         }
         s.Start();
     }
+#if !MAC_DESKTOP
     private BitmapSource wrapped,ear;
     private BitmapSource WrappedFrame(){
         if(wrapped!=null)return wrapped;
@@ -161,4 +167,5 @@ internal sealed partial class CatWindow
         ear=BitmapSource.Create(240,208,96,96,PixelFormats.Pbgra32,null,data,960);
         ear.Freeze();return ear;
     }
+#endif
 }

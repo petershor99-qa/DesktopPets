@@ -1,10 +1,12 @@
 using System;
 using System.IO;
-using System.Windows;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+#if !MAC_DESKTOP
+using System.Windows;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
+#endif
 
 internal sealed partial class CatWindow
 {
@@ -82,7 +84,9 @@ internal sealed partial class CatWindow
     // Keep existing settings compatible: 0 = off, 1 = pause (default), 2 = hide.
     private int FullscreenMode {get{return prefs.Get("fullscreen",1,2);}}
     private bool paused,hidden,preview;
+#if !MAC_DESKTOP
     private static Forms.NotifyIcon tray;
+#endif
     private static Window panel;
     private DateTime quietUntil,flushAt;
     private int gazeCredit;
@@ -120,6 +124,7 @@ internal sealed partial class CatWindow
             c.Topmost=prefs.Get(c.Key("pin"),1,1)>0;
             c.Opacity=Math.Max(.25,prefs.Get(c.Key("opacity"),100)/100.0);
         }
+#if !MAC_DESKTOP
         tray=new Forms.NotifyIcon {Icon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location),
             Text="DesktopPets · Мышонька и Шышонька",Visible=true};
         var menu=new Forms.ContextMenuStrip();
@@ -133,6 +138,9 @@ internal sealed partial class CatWindow
         tray.ContextMenuStrip=menu;
         tray.DoubleClick+=delegate {OpenPanel();};
         Application.Current.Exit+=delegate {prefs.Save();tray.Visible=false;tray.Dispose();menu.Dispose();};
+#else
+        InstallMenu();
+#endif
         RefreshMode();
     }
     private void ResetPlaces()
@@ -192,10 +200,11 @@ internal sealed partial class CatWindow
         RoomVisibility(stop);ConfigureSensors();
     }
     [StructLayout(LayoutKind.Sequential)]
-    private struct Bounds {public int L,T,R,B;}
+    private struct WindowBoundsInfo {public int L,T,R,B;}
+#if !MAC_DESKTOP
     [DllImport("user32.dll")]private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]private static extern IntPtr GetShellWindow();
-    [DllImport("user32.dll")]private static extern bool GetWindowRect(IntPtr h,out Bounds rect);
+    [DllImport("user32.dll")]private static extern bool GetWindowRect(IntPtr h,out WindowBoundsInfo rect);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]private static extern int GetClassName(IntPtr h,System.Text.StringBuilder text,int n);
     [DllImport("user32.dll")]private static extern bool IsWindowVisible(IntPtr h);
     [DllImport("dwmapi.dll")]private static extern int DwmGetWindowAttribute(IntPtr h,int attribute,out int value,int size);
@@ -227,7 +236,7 @@ internal sealed partial class CatWindow
     }
     private static bool FillsScreen(IntPtr h)
     {
-        Bounds r;int cloaked;
+        WindowBoundsInfo r;int cloaked;
         if(!IsWindowVisible(h) || !GetWindowRect(h,out r))return false;
         // DWMWA_CLOAKED: the window is on another virtual desktop.
         if(DwmGetWindowAttribute(h,14,out cloaked,4)==0 && cloaked!=0)return false;
@@ -235,6 +244,8 @@ internal sealed partial class CatWindow
         return Math.Abs(screen.Left-r.L)<=1 && Math.Abs(screen.Top-r.T)<=1 &&
             Math.Abs(screen.Right-r.R)<=1 && Math.Abs(screen.Bottom-r.B)<=1;
     }
+#endif
+#if !MAC_DESKTOP
     private const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
     private static bool Startup(bool? enable)
     {
@@ -251,4 +262,5 @@ internal sealed partial class CatWindow
         }
         catch(Exception ex){if(enable.HasValue)MessageBox.Show(ex.Message,"Автозапуск");return false;}
     }
+#endif
 }
