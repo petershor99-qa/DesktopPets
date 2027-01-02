@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Версия EXE без v, например 2.2.1'
+        description: 'Версия Windows и macOS без v, например 2.2.1'
         required: true
         type: string
       publish:
@@ -29,11 +29,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fetch tested artifact from main
+      - name: Fetch tested Windows and macOS artifacts from main
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/release.ps1 -Stage Download
-      - name: Verify version, checksum and standalone EXE
+      - name: Verify version, checksums, both DMGs and standalone EXE
         run: ./scripts/release.ps1 -Stage Verify
       - name: Publish new version and verify public downloads
         if: inputs.publish

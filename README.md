@@ -5,13 +5,15 @@
 
 Я сделал DesktopPets для себя, чтобы украсить рабочий стол. Идею подсказали анимированные помощники из старого Microsoft Office.
 
-Шышонька и Мышонька живут на рабочем столе Windows. Они бегают, спят, умываются, реагируют на курсор и разыгрывают совместные сценки. Приложение работает офлайн.
+Шышонька и Мышонька живут на рабочем столе Windows и macOS. Они бегают, спят, умываются, реагируют на курсор и разыгрывают совместные сценки. Приложение работает офлайн.
 
 **[Скачать для Windows](https://github.com/petershor99-qa/DesktopPets/releases/latest/download/DesktopPets.exe)** · [Проверить SHA-256](https://github.com/petershor99-qa/DesktopPets/releases/latest/download/SHA256SUMS.txt) · [Демо «Дома» из 2.1](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.1.0/DesktopPets-home.gif) · [Все версии](https://github.com/petershor99-qa/DesktopPets/releases)
 
-**[Тестовая версия для macOS](docs/MACOS.md)** · Apple Silicon и Intel, macOS 14+. [Сборки и проверки](https://github.com/petershor99-qa/DesktopPets/actions/workflows/macos.yml). Обе платформы используют общие сцены, спрайты и настройки. У тестовых DMG нет подписи Developer ID и нотариализации Apple.
+**macOS 14+** · [Apple Silicon](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.4.0/DesktopPets-2.4.0-osx-arm64.dmg) · [Intel](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.4.0/DesktopPets-2.4.0-osx-x64.dmg) · [SHA-256 для Mac](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.4.0/SHA256SUMS-macOS.txt) · [Первый запуск без сертификата](docs/MACOS.md)
 
-Актуальная стабильная версия для Windows доступна по кнопке скачивания. Ветка main может содержать изменения следующего выпуска. [История версий](CHANGELOG.md) · [Как предложить изменения](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Как выпустить версию](docs/RELEASE.md)
+На Mac откройте DMG и перенесите DesktopPets в «Программы». Если macOS не может проверить разработчика, следуйте инструкции выше. У приложения нет Developer ID и нотариализации Apple.
+
+Актуальная стабильная версия для Windows и macOS доступна в [Releases](https://github.com/petershor99-qa/DesktopPets/releases/latest). Ветка main может содержать изменения следующего выпуска. [История версий](CHANGELOG.md) · [Как предложить изменения](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Как выпустить версию](docs/RELEASE.md)
 
 ## [2.4.0 · Уютные будни](https://github.com/petershor99-qa/DesktopPets/releases/tag/v2.4.0)
 
