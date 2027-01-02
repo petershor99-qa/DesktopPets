@@ -2,6 +2,10 @@
 
 ## [2.4.0 · Уютные будни](https://github.com/petershor99-qa/DesktopPets/releases/tag/v2.4.0)
 
+**macOS 14+** · [Apple Silicon](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.4.0/DesktopPets-2.4.0-osx-arm64.dmg) · [Intel](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.4.0/DesktopPets-2.4.0-osx-x64.dmg) · [SHA-256 для Mac](https://github.com/petershor99-qa/DesktopPets/releases/download/v2.4.0/SHA256SUMS-macOS.txt) · [Первый запуск](docs/MACOS.md)
+
+В 2.4.0 сборки Mac добавлены после выпуска Windows. [Исходники Mac](https://github.com/petershor99-qa/DesktopPets/tree/bc696cd7f0c57a315e8e67598be73b516b2d82fe) · [Проверки обеих архитектур](https://github.com/petershor99-qa/DesktopPets/actions/runs/53191121267). Тег v2.4.0 и архивы Source code относятся к Windows.
+
 Вместо клавиатуры одна свободная кошка по очереди перебирает лапками. Если обе заняты или спят, реакция пропускается. Включите её в разделе «Эффекты» → «Месить лапками при печати». Windows сообщает время последнего ввода. Приложение не читает текст и коды клавиш.
 
 - В галерее появился раздел «Уют». Здесь можно посмотреть сон на спине, медленное моргание и шесть парных сцен, в том числе «Подушечку» и «Тёплый клубочек».
